@@ -522,8 +522,10 @@ const NAV=[['home','홈','M4 11l8-7 8 7v9h-5v-6H9v6H4z'],['stats','집계','M5 2
 let shown='';
 /* 처음 여는 사람에게는 할 일을 하나씩만 보여 준다: 브라우저에서는 설치, 설치한 앱에서는 로그인.
    이 폰에 여행 기록이 있거나 로그인했으면 바로 앱을 연다. */
-let skip=false,guest=false;
+let skip=false,guest=false,peek=false;
 function gate(){
+  // 카톡 안에서는 설치와 로그인이 안 되므로 늘 설치 화면만 보여 준다.
+  if(INAPP==='kakao'&&!peek)return 'install';
   if(trip()||guest||user||sync==='off'||(me&&sync!=='out'))return '';
   return !me&&!skip&&!standalone()?'install':'login';
 }
@@ -532,16 +534,17 @@ function gateView(g){
   const top='<div class="first gate"><img src="icon-192.png" alt=""><h1>여행가계부</h1>';
   if(g==='login')return top+`<p class="sub" style="font-size:17px">이번 여행 얼마 썼어?</p><button class="google" data-a="login">${GOOGLE}<span>Google 계정으로 계속하기</span></button><p class="sub">기록이 내 계정에 자동으로 저장돼요.</p>${stuck?'<button class="link" data-a="guest">로그인이 안 되면 여기를 눌러 시작하세요</button>':''}</div>`;
   if(installed)return top+'<p style="font-size:18px;font-weight:600">설치했어요.</p><p class="sub" style="font-size:16px">홈 화면에서 여행가계부를 열어 주세요.</p><button class="link" data-a="skip">여기서 계속 쓰기</button></div>';
-  return top+`<p class="sub" style="font-size:17px">이번 여행 얼마 썼어?</p><button class="go" data-a="install">${INAPP==='inapp'?'주소 복사':'설치하기'}</button>${INAPP?`<p class="sub">${INAPP==='kakao'?'브라우저로 넘어가서 설치해요.':'크롬이나 사파리에 붙여 넣어 설치하세요.'}</p>`:''}${INAPP==='kakao'?'':'<button class="link" data-a="skip">설치 없이 써보기</button>'}</div>`;
+  return top+`<p class="sub" style="font-size:17px">이번 여행 얼마 썼어?</p><button class="go" data-a="install">${INAPP==='inapp'?'주소 복사':installLabel()}</button>${prepAt&&!ask?`<p class="sub" id="prepSay">${prepSay()}</p><button class="link" data-a="menuSteps">기다리지 않고 직접 추가하기</button>`:''}${INAPP?`<p class="sub">${INAPP==='kakao'?'브라우저로 넘어가서 설치해요.':'크롬이나 사파리에 붙여 넣어 설치하세요.'}</p>`:''}${INAPP==='kakao'?(trip()?'<button class="link" data-a="peek">카톡에서 적은 기록 보기</button>':''):'<button class="link" data-a="skip">설치 없이 써보기</button>'}</div>`;
 }
 function draw(){
   const t=trip(),main=$('main'),old=$('sc')?.scrollTop||0,bar=$('bars')?.scrollLeft;
   if(!t?.group)S.view='me';
   if(!WALLET&&S.tab==='wallet')S.tab='home';
-  $('nav').hidden=!t;$('tripName').textContent=t?t.name:'';$('tripName').hidden=$('head').classList.toggle('sw',!!t?.group);$('view').hidden=!t?.group;
+  const g=gate();
+  $('nav').hidden=!t||!!g;$('tripName').textContent=t?t.name:'';$('tripName').hidden=$('head').classList.toggle('sw',!!t?.group);$('view').hidden=!t?.group;
   for(const b of $('view').children)b.setAttribute('aria-pressed',b.dataset.v===S.view);
-  if(!t){
-    const g=gate(),wait=me&&sync==='wait'&&!late;
+  if(!t||g){
+    const wait=me&&sync==='wait'&&!late;
     shown='';
     $('head').hidden=!!g;
     main.innerHTML=g?gateView(g):wait?'<div class="first"><p class="lead" role="status">기록을 불러오는 중이에요.</p></div>':
@@ -563,6 +566,7 @@ let owed=false;
 function softDraw(){if($('main').contains(document.activeElement)&&document.activeElement.tagName==='INPUT'){owed=true;drawWarn()}else draw()}
 function drawWarn(){
   const n=Object.keys(pending).length,w=$('warn');let s='';
+  if(gate())s='';else
   if(!localOk)s='이 폰에 기록을 저장할 수 없어요. 저장 공간이나 시크릿 모드를 확인해 주세요.';
   else if(!Object.keys(items).length)s='';
   else if(sync==='out')s='로그인 전이라 기록이 이 폰에만 있어요.<button data-a="login">구글로 로그인</button>';
@@ -774,7 +778,23 @@ const PIC={
   ok:'<path d="M5 13l4 4L19 7"/>',
   bars:'<path d="M5 7h14M5 12h14M5 17h14"/>'
 };
-// 크롬은 처음 온 사람이 한 번 누르고 30초쯤 지나야 설치 창을 허락한다. 그전에는 메뉴로 설치하는 길을 보여 주고, 허락되면 버튼을 띄운다.
+// 크롬은 처음 온 사람이 한 번 누르고 30초쯤 지나야 설치 창을 허락한다. 그때까지 준비 중이라고 알리고, 기다리기 싫으면 메뉴로 설치하는 길을 준다.
+const opened=Date.now();
+let prepAt=0,prepT=0;
+const prepLeft=()=>Math.max(0,Math.ceil((Math.max(opened+30000,prepAt+3000)-Date.now())/1000));
+const installLabel=()=>prepAt&&!ask?(prepLeft()?'설치 준비 중 '+prepLeft()+'초':'설치 준비 중'):'설치하기';
+const prepSay=()=>prepLeft()?'준비되면 버튼이 [설치하기]로 바뀌어요.':'조금 더 걸리고 있어요. 이미 설치했다면 홈 화면에서 열어 주세요.';
+function prepare(){
+  if(!prepAt){
+    prepAt=Date.now();
+    prepT=setInterval(()=>{
+      const b=$('main').querySelector('[data-a=install]'),p=$('prepSay');
+      if(ask||Date.now()-prepAt>6e4)clearInterval(prepT);
+      if(b&&p&&!ask){b.textContent=installLabel();p.textContent=prepSay()}
+    },500);
+  }
+  draw();
+}
 let waiting=false;
 function menuSteps(){
   howTo('홈 화면에 설치',SAMSUNG?[[PIC.bars,'화면 아래 <b>메뉴(≡)</b>를 눌러요.'],[PIC.add,'<b>현재 페이지 추가</b>에서 <b>홈 화면</b>을 골라요.'],[PIC.ok,'<b>추가</b>를 눌러요.']]:
@@ -782,18 +802,19 @@ function menuSteps(){
     [[PIC.dotsV,'크롬 오른쪽 위 <b>점 세 개(⋮)</b>를 눌러요.'],[PIC.add,'<b>전송, 저장, 공유</b>에서 <b>페이지를 앱으로 설치</b>를 눌러요.'],[PIC.ok,'<b>설치</b>를 눌러요.']],'<span id="insNow">잠시 기다리면 여기에 설치 버튼이 나올 수도 있어요.</span>');
   waiting=true;
 }
+const openOutside=()=>{location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.origin+location.pathname)};
 async function install(){
   const w=installWay();
-  if(!w){menuSteps();return}
+  if(!w)return 'onbeforeinstallprompt' in window&&gate()?prepare():menuSteps();
   if(w==='chrome'){
     // 받아 둔 설치 창은 한 번만 띄울 수 있다. 취소하면 크롬이 다시 보내 준다.
-    const e=ask;ask=null;
+    const e=ask;ask=null;prepAt=0;clearInterval(prepT);
     try{await e.prompt();if((await e.userChoice).outcome!=='accepted'){if(!gate())ACT.installLater()}else installed=true}catch{}
     if(waiting){waiting=false;closeForm()}
     draw();
   }else if(w==='ios')howTo('홈 화면에 추가',[[PIC.share,'<b>공유</b> 버튼을 눌러요. 안 보이면 <b>점 세 개(⋯)</b>를 먼저 눌러요.'],[PIC.add,'아래로 내려 <b>홈 화면에 추가</b>를 눌러요.'],[PIC.ok,'오른쪽 위 <b>추가</b>를 눌러요.']],'추가한 뒤에는 홈 화면의 앱에서 로그인하고 적어 주세요. 여기에 로그인하지 않고 적은 기록은 홈 화면 앱으로 옮겨지지 않아요.');
   else if(w==='kakao'){
-    location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.origin+location.pathname);
+    openOutside();
     setTimeout(()=>{if(!document.hidden)howTo('브라우저로 열기',IOS?[[PIC.share,'카톡 화면 오른쪽 아래 <b>공유</b> 버튼을 눌러요.'],[PIC.out,'<b>Safari</b>나 <b>Chrome</b>을 골라요.']]:[[PIC.dotsV,'카톡 화면 오른쪽 아래 <b>점 세 개(⋮)</b>를 눌러요.'],[PIC.out,'<b>다른 브라우저로 열기</b>를 눌러요.']],'저절로 열리지 않을 때 이렇게 해 주세요.')},1500);
   }else if(w==='inapp'){
     try{await navigator.clipboard.writeText(location.origin+location.pathname);toast('주소를 복사했어요. 크롬이나 사파리에 붙여 넣으세요.')}catch{toast('화면 메뉴에서 다른 브라우저로 열기를 눌러 주세요.')}
@@ -828,7 +849,7 @@ const ACT={
   noend(){change('종료일을 비웠어요.',[{...trip(),end:''}])},
   pick(v){S={...S,view:'me',trip:v,from:'',to:'',open:'',counted:''};keepTrip();draw();$('sc').scrollTop=0},
   undo(){const l=undoList;$('toast').hidden=true;if(l){undoList=null;put(l);draw()}},
-  install,skip(){skip=true;draw()},guest(){guest=true;draw()},
+  install,menuSteps,peek(){peek=true;draw()},skip(){skip=true;draw()},guest(){guest=true;draw()},
   installLater(){insOff=true;try{localStorage.setItem('vnledger:later',Date.now()+7*864e5)}catch{}drawIns()},
   login,logout,backup,restore(){$('file').click()}
 };
@@ -865,6 +886,9 @@ try{me=localStorage.getItem(LAST)||null;S.trip=localStorage.getItem('vnledger:tr
 try{const j=JSON.parse(localStorage.getItem('vnledger:rate')||'null');if(j&&isDay(j.day)&&j.r>0)auto=j}catch{}
 {const j=readLocal(me);if(j){items=j.items;pending=j.pending||{}}}
 draw();connect();fetchRate();
+// 카톡에서 열면 바로 브라우저로 넘겨 본다. 안 넘어가면 화면의 [설치하기]를 누르면 된다.
+// 화면이 다 뜨기 전에 넘기면 아이콘 같은 나머지를 못 받으니 다 뜬 뒤에 넘긴다.
+if(INAPP==='kakao')addEventListener('load',()=>setTimeout(openOutside,300));
 navigator.storage?.persist?.().catch(()=>{});
 // 새 판을 받았을 때 아직 아무것도 누르지 않았으면 바로 바꾸고, 쓰는 중이면 다음에 열 때 바뀐다.
 let touched=false;
