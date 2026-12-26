@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>베트남 가계부</title>
+<title>여행 가계부(베트남)</title>
+<meta name="apple-mobile-web-app-title" content="여행가계부">
 <meta name="description" content="베트남 여행에서 쓴 돈을 적는 개인 가계부 앱. 지폐 버튼과 품목 버튼으로 결제를 적고, 여행 총액, 날짜별과 품목별 집계, 여행 전 지출을 본다. 공동 지출에서는 결제마다 빠질 사람을 골라 나누고 사람별로 결산한다. 백업 파일을 저장하고 불러올 수 있다.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
@@ -149,7 +150,7 @@ textarea.in{height:300px;padding:12px;line-height:1.5}
 </head>
 <body>
 <div id="app">
-<header id="head"><b>베트남 가계부</b><span id="tripName"></span><div id="view" role="group" aria-label="개인과 공동 바꾸기" hidden><button data-a="view" data-v="me">개인</button><button data-a="view" data-v="group">공동</button></div></header>
+<header id="head"><b>여행 가계부(베트남)</b><span id="tripName"></span><div id="view" role="group" aria-label="개인과 공동 바꾸기" hidden><button data-a="view" data-v="me">개인</button><button data-a="view" data-v="group">공동</button></div></header>
 <div id="warn" role="status" hidden></div>
 <main id="main"></main>
 <nav id="nav" aria-label="화면" hidden></nav>
@@ -682,7 +683,7 @@ const backSay=s=>{const e=$('backMsg');if(e)e.textContent=s};
 function backup(){
   const all=Object.values(items).filter(o=>!o.del),a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'vnledger',v:1,saved:new Date().toISOString(),items:all},null,1)],{type:'application/json'}));
-  a.download='베트남가계부-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  a.download='여행가계부-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
   backSay('백업 파일을 다운로드 폴더에 저장했어요. 기록 '+all.length+'건이 들어 있어요.');
 }
 async function restore(file){
