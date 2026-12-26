@@ -891,7 +891,14 @@ const ACT={
   payClose:closePay,
   payDel(){const o={...items[P.edit.id],del:true};closePay();change(o.cat+' '+fmt(o.dong)+'동 지웠어요.',[o])},
   form:openForm,formClose(){waiting=false;closeForm()},formSave:saveForm,
-  formDel(){const o={...F.o,del:true},s=FORMS[F.k].say(o);closeForm();change(s+' 지웠어요.',[o])},
+  formDel(v){
+    // 여행을 지우면 그 안의 결제도 안 보이게 되니 한 번 더 묻는다.
+    const n=F.k==='t'?list('p',F.o.id).length+list('b',F.o.id).length:0;
+    if(n&&v!=='yes'){
+      $('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="formClose" aria-label="닫기">${cross}</button><h2>여행 삭제</h2></div><div class="first" style="padding:0"><h1 style="font-size:26px;overflow-wrap:anywhere">'${esc(F.o.name)}' 여행을 지울까요?</h1><p class="sub" style="font-size:16px">적어 둔 기록 ${n}건도 함께 사라져요.</p><button class="go mid" style="margin-top:10px;background:var(--red)" data-a="formDel" data-v="yes">지우기</button><button class="line" style="min-height:60px" data-a="formClose">그만두기</button></div>`;
+      return;
+    }
+    const o={...F.o,del:true},s=FORMS[F.k].say(o);closeForm();change(s+' 지웠어요.',[o])},
   noend(){change('종료일을 비웠어요.',[{...trip(),end:''}])},
   pick(v){S={...S,view:'me',trip:v,from:'',to:'',open:'',counted:''};keepTrip();draw();$('sc').scrollTop=0},
   undo(){const l=undoList;$('toast').hidden=true;if(l){undoList=null;put(l);draw()}},
