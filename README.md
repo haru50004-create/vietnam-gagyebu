@@ -1,4 +1,4 @@
-# 베트남 가계부
+# 여행 가계부(베트남)
 
 베트남 여행에서 쓴 돈을 버튼으로 적는 웹앱입니다. 주소: https://haru50004-create.github.io/vietnam-gagyebu/
 
