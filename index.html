@@ -160,6 +160,12 @@ header.sw{align-items:center;padding:8px 16px 4px 24px}
 .nm1 b{flex:none;width:18px;font-size:18px;color:var(--ink);text-align:center}
 .nm1 .in{margin:0}
 textarea.in{height:300px;padding:12px;line-height:1.5}
+.old{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.old section{padding:16px;border:1px solid var(--line);border-radius:14px}
+.old h3{margin:0 0 4px;font-size:18px;font-weight:700}
+.old p{font-size:16px}
+.old .sub{font-size:14px;overflow-wrap:anywhere}
+.old button{margin-top:12px}
 .empty{padding:26px 0;color:var(--mute);font-size:15px}
 .first{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px}
 .gate{align-items:center;text-align:center}
@@ -183,7 +189,8 @@ textarea.in{height:300px;padding:12px;line-height:1.5}
 <section id="form" class="over" hidden></section>
 <section id="ins" aria-label="앱 설치" hidden></section>
 <div id="toast" class="toast" role="status" hidden></div>
-<input id="file" type="file" accept=".json,application/json" hidden>
+<!-- 종류를 정해 두면 폰에 따라 백업 파일이 목록에 안 보여서 모든 파일을 보여 주고, 맞는 파일인지는 읽을 때 확인한다. -->
+<input id="file" type="file" hidden>
 </div>
 <script>
 {
@@ -311,6 +318,7 @@ function signedIn(u){
     for(const k in kept.items)if(!items[k]||kept.items[k].u>items[k].u){items[k]=kept.items[k];pending[k]=kept.items[k].u}
     saveLocal();if(localOk)try{localStorage.removeItem(KEY(null))}catch{}
   }
+  if($('oldMsg'))closeForm();
   sync='wait';late=false;setTimeout(()=>{if(!sure){late=true;softDraw()}},10000);
   softDraw();pull();
 }
@@ -518,7 +526,7 @@ ${all.map(a=>`<button class="trip" data-a="pick" data-v="${esc(a.x.id)}" aria-pr
 ${installWay()?'<h2 style="margin-top:28px">앱 설치</h2><p class="sub" style="font-size:14px">홈 화면에 설치하면 앱처럼 바로 열려요.</p><button class="line" style="margin-top:10px" data-a="install">'+INS[installWay()].go+'</button>':''}
 <h2 style="margin-top:28px">온라인 저장</h2><p class="sub" id="keep" style="font-size:14px;overflow-wrap:anywhere">${esc(keepText())}</p>${sync==='off'?'':`<button class="line" style="margin-top:10px" data-a="${user?'logout">로그아웃':'login">구글로 로그인'}</button>`}
 <h2 style="margin-top:28px">백업</h2><p class="sub" style="font-size:14px">가끔 파일로도 남겨 두면 더 안전해요.</p>
-<div class="two" style="margin-top:10px"><button class="line" data-a="backup">백업 파일 저장</button><button class="line" data-a="restore">백업 불러오기</button></div>
+<div class="two" style="margin-top:10px"><button class="line" data-a="backup">백업 파일 저장</button><button class="line" data-a="restore">예전 기록 가져오기</button></div>
 <p id="backMsg" role="status" class="sub" style="margin-top:8px;min-height:22px"></p></div>`;
 }
 const keepText=()=>{
@@ -556,7 +564,7 @@ function draw(){
     shown='';
     $('head').hidden=!!g;
     main.innerHTML=g?gateView(g):wait?'<div class="first"><p class="lead" role="status">기록을 불러오는 중이에요.</p></div>':
-`<div class="first"><h1>이번 여행<br>얼마 썼어?</h1><p class="sub" style="font-size:16px">여행 이름과 시작일을 정하면 그날부터 쓴 돈을 모아 드려요.</p><button class="go" style="font-size:22px;margin-top:10px" data-a="form" data-v="t:">새 여행 만들기</button><button class="link" data-a="restore">백업 파일이 있어요</button><p id="backMsg" role="status" class="sub"></p></div>`;
+`<div class="first"><h1>이번 여행<br>얼마 썼어?</h1><p class="sub" style="font-size:16px">여행 이름과 시작일을 정하면 그날부터 쓴 돈을 모아 드려요.</p><button class="go" style="font-size:22px;margin-top:10px" data-a="form" data-v="t:">새 여행 만들기</button><button class="link" data-a="restore">예전 기록 가져오기</button></div>`;
   }else{
     $('head').hidden=false;
     const c=calc(t),key=t.id+S.tab+S.view;
@@ -740,14 +748,23 @@ function backup(){
   a.download='여행가계부-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
   backSay('백업 파일을 다운로드 폴더에 저장했어요. 기록 '+all.length+'건이 들어 있어요.');
 }
+function oldRecords(){
+  $('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="formClose" aria-label="닫기">${cross}</button><h2>예전 기록 가져오기</h2></div><div class="old">
+<section><h3>폰을 바꿨어요</h3><p>쓰던 구글 계정으로 로그인하세요.</p>${user?`<p class="sub">지금 계정: ${esc(user.email)}</p>`:`<button class="google" style="height:52px;font-size:16px" data-a="login">${GOOGLE}<span>Google 계정으로 계속하기</span></button>`}</section>
+<section><h3>로그인한 적이 없어요</h3><p>예전 폰에서 먼저 로그인하세요.</p></section>
+<section><h3>백업 파일이 있어요</h3><p>이름에 '가계부'가 있는 파일을 고르세요.</p><button class="go mid" data-a="pickFile">파일 고르기</button><p class="sub err" id="oldMsg" role="status" style="margin-top:8px"></p></section></div>`;
+  $('form').hidden=false;$('form').scrollTop=0;$('toast').hidden=true;
+}
 async function restore(file){
+  const say=x=>{const e=$('oldMsg');if(e)e.textContent=x};
   let list;
   try{const j=JSON.parse(await file.text());if(j.app!=='vnledger'||!Array.isArray(j.items))throw 0;list=j.items.map(o=>typeof o?.id==='string'&&/^[tpeb]_[a-z0-9]{4,40}$/.test(o.id)?clean(o,o.id):null).filter(o=>o&&!o.del)}
-  catch{return backSay('이 앱의 백업 파일이 아니에요.')}
+  catch{return say('가계부 백업 파일이 아니에요. 다른 파일을 골라 주세요.')}
   // 지금 있는 기록이 더 새것이면 그대로 두고, 없거나 지운 기록만 되살린다.
   const add=list.filter(o=>!items[o.id]||items[o.id].del||o.u>items[o.id].u);
-  if(!add.length)return backSay('백업에 있는 기록이 이미 다 있어요.');
-  change('백업에서 '+add.length+'건을 불러왔어요.',add);
+  if(!add.length)return say('이 파일의 기록은 이미 다 있어요.');
+  closeForm();
+  change('예전 기록 '+add.length+'건을 가져왔어요.',add);
 }
 
 /* ---------- 설치 안내 ---------- */
@@ -859,7 +876,7 @@ const ACT={
   undo(){const l=undoList;$('toast').hidden=true;if(l){undoList=null;put(l);draw()}},
   install,menuSteps,peek(){peek=true;draw()},skip(){skip=true;draw()},guest(){guest=true;draw()},
   installLater(){insOff=true;try{localStorage.setItem('vnledger:later',Date.now()+7*864e5)}catch{}drawIns()},
-  login,logout,backup,restore(){$('file').click()}
+  login,logout,backup,restore:oldRecords,pickFile(){$('file').click()}
 };
 $('app').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)ACT[b.dataset.a](b.dataset.v)});
 $('app').addEventListener('input',e=>{
