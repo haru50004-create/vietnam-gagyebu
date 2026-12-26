@@ -113,9 +113,19 @@ nav [aria-current=page]{color:var(--blue)}
 #form .f{display:flex;flex-direction:column;gap:14px;margin-top:12px}
 #form .note{min-height:22px;font-size:14px;color:var(--mute)}
 #form .note.err{color:var(--red);font-weight:600}
-.toast{position:absolute;z-index:3;left:20px;right:20px;bottom:172px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 4px 18px;min-height:56px;border-radius:12px;background:var(--ink);color:#fff;font-weight:500}
+.toast{position:absolute;z-index:3;left:20px;right:20px;bottom:calc(172px + var(--ins,0px));display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 4px 18px;min-height:56px;border-radius:12px;background:var(--ink);color:#fff;font-weight:500}
 .toast button{flex:none;height:48px;padding:0 12px;border:0;background:none;color:#a9c3ff;font-weight:700}
-.toast.low{bottom:80px}
+.toast.low{bottom:calc(80px + var(--ins,0px))}
+#ins{flex:none;display:grid;grid-template-columns:48px 1fr;gap:2px 12px;align-items:center;padding:14px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#f4f6fa}
+#ins img{width:48px;height:48px;border-radius:12px}
+#ins p{font-size:14px;color:var(--mute)}
+#ins p b{display:block;font-size:16px;font-weight:600;color:var(--ink)}
+#ins div{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}
+#ins .go{flex:1;height:50px;border-radius:12px;font-size:17px}
+#ins .link{flex:none;height:50px;padding:0 14px}
+.how{display:flex;flex-direction:column;gap:18px;margin:18px 0 24px;padding:0;list-style:none}
+.how li{display:flex;align-items:center;gap:14px;font-size:17px;font-weight:500}
+.how span{flex:none;display:grid;place-items:center;width:56px;height:56px;border:1.5px solid var(--line);border-radius:14px;color:var(--blue)}
 #view{flex:none;display:flex;padding:3px;border-radius:11px;background:#f1f2f3}
 #view button{height:38px;min-width:64px;padding:0 12px;border:0;border-radius:8px;background:none;font-size:15px;font-weight:600}
 #view [aria-pressed=true]{background:var(--blue);color:#fff}
@@ -157,6 +167,7 @@ textarea.in{height:300px;padding:12px;line-height:1.5}
 <section id="pay" class="over" aria-label="지출 입력" hidden></section>
 <section id="split" class="over" aria-label="빠질 사람" hidden></section>
 <section id="form" class="over" hidden></section>
+<section id="ins" aria-label="앱 설치" hidden></section>
 <div id="toast" class="toast" role="status" hidden></div>
 <input id="file" type="file" accept=".json,application/json" hidden>
 </div>
@@ -482,6 +493,7 @@ ${c.out?`<p class="sub err">이 날짜 밖의 결제 ${c.out}건은 합계에서
 <h2 style="margin-top:28px">내 여행</h2><p class="sub" style="font-size:14px;margin-bottom:4px">${all.length>1?'현지에서 쓴 돈, 하루 평균. 누르면 그 여행으로 바뀌어요.':'여행이 둘 이상이면 하루 평균을 비교해요.'}</p>
 ${all.map(a=>`<button class="trip" data-a="pick" data-v="${esc(a.x.id)}" aria-pressed="${a.x.id===t.id}"><span class="pair"><span class="nm">${esc(a.x.name)} <small>${kd(a.x.start)}${a.x.id===t.id?', 보는 중':''}</small></span><span>${a.y.nth?(a.y.rate?fmt(a.avg)+'원':'환율 없음'):'시작 전'}</span></span><i style="width:${a.avg/top*100}%"></i></button>`).join('')}
 <button class="line" style="margin-top:8px" data-a="form" data-v="t:">새 여행 만들기</button>
+${installWay()?'<h2 style="margin-top:28px">앱 설치</h2><p class="sub" style="font-size:14px">홈 화면에 설치하면 앱처럼 바로 열려요.</p><button class="line" style="margin-top:10px" data-a="install">'+INS[installWay()].go+'</button>':''}
 <h2 style="margin-top:28px">온라인 저장</h2><p class="sub" id="keep" style="font-size:14px;overflow-wrap:anywhere">${esc(keepText())}</p>${sync==='off'?'':`<button class="line" style="margin-top:10px" data-a="${user?'logout">로그아웃':'login">구글로 로그인'}</button>`}
 <h2 style="margin-top:28px">백업</h2><p class="sub" style="font-size:14px">가끔 파일로도 남겨 두면 더 안전해요.</p>
 <div class="two" style="margin-top:10px"><button class="line" data-a="backup">백업 파일 저장</button><button class="line" data-a="restore">백업 불러오기</button></div>
@@ -696,6 +708,58 @@ async function restore(file){
   change('백업에서 '+add.length+'건을 불러왔어요.',add);
 }
 
+/* ---------- 설치 안내 ---------- */
+// 안드로이드와 컴퓨터의 크롬은 설치할 수 있을 때 beforeinstallprompt를 보내고, 그때만 설치 창을 띄울 수 있다.
+// 아이폰은 설치 창이 없어 방법을 보여 준다. 카톡 같은 앱 안의 브라우저는 설치와 구글 로그인이 안 돼 밖에서 열게 한다.
+const UA=navigator.userAgent,IOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const INAPP=/KAKAOTALK/i.test(UA)?'kakao':/NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|; wv\)/i.test(UA)?'inapp':'';
+let ask=null,insOff=false;
+const INS={
+  chrome:{text:'설치하면 앱처럼 바로 열려요.',go:'설치하기'},
+  ios:{text:'홈 화면에 추가하면 앱처럼 바로 열려요.',go:'추가 방법 보기'},
+  kakao:{text:'카톡 안에서는 설치와 구글 로그인이 안 돼요. 브라우저로 열어 주세요.',go:'브라우저로 열기'},
+  inapp:{text:'이 화면에서는 설치와 구글 로그인이 안 돼요. 크롬이나 사파리에서 열어 주세요.',go:'주소 복사'}
+};
+const installWay=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone?'':INAPP||(ask?'chrome':IOS?'ios':'');
+function drawIns(){
+  const w=installWay(),el=$('ins');let until=0;
+  try{until=+localStorage.getItem('vnledger:later')||0}catch{}
+  el.hidden=!w||insOff||(!INAPP&&Date.now()<until);
+  if(!el.hidden)el.innerHTML=`<img src="icon-192.png" alt=""><p><b>여행가계부</b>${INS[w].text}</p><div><button class="go" data-a="install">${INS[w].go}</button><button class="link" data-a="installLater">나중에</button></div>`;
+  $('app').style.setProperty('--ins',el.offsetHeight+'px');
+}
+const icon=d=>`<span><svg class="ic" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">${d}</svg></span>`;
+function howTo(title,steps,note){
+  $('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="formClose" aria-label="닫기">${cross}</button><h2>${title}</h2></div><ol class="how">${steps.map(([d,t])=>`<li>${icon(d)}<div>${t}</div></li>`).join('')}</ol><p class="sub">${note}</p>`;
+  $('form').hidden=false;$('form').scrollTop=0;
+}
+const PIC={
+  share:'<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>',
+  dots:'<path d="M5 12h.01M12 12h.01M19 12h.01" style="stroke-width:3.500"/>',
+  dotsV:'<path d="M12 5v.01M12 12v.01M12 19v.01" style="stroke-width:3.500"/>',
+  add:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
+  out:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
+  ok:'<path d="M5 13l4 4L19 7"/>'
+};
+async function install(){
+  const w=installWay();
+  if(w==='chrome'){
+    // 받아 둔 설치 창은 한 번만 띄울 수 있다. 취소하면 크롬이 다시 보내 준다.
+    const e=ask;ask=null;
+    try{await e.prompt();if((await e.userChoice).outcome!=='accepted')return ACT.installLater()}catch{}
+    drawIns();softDraw();
+  }else if(w==='ios')howTo('홈 화면에 추가',[[PIC.share,'<b>공유</b> 버튼을 눌러요. 안 보이면 <b>점 세 개(⋯)</b>를 먼저 눌러요.'],[PIC.add,'아래로 내려 <b>홈 화면에 추가</b>를 눌러요.'],[PIC.ok,'오른쪽 위 <b>추가</b>를 눌러요.']],'추가한 뒤에는 홈 화면의 앱에서 로그인하고 적어 주세요. 여기에 로그인하지 않고 적은 기록은 홈 화면 앱으로 옮겨지지 않아요.');
+  else if(w==='kakao'){
+    location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.origin+location.pathname);
+    setTimeout(()=>{if(!document.hidden)howTo('브라우저로 열기',IOS?[[PIC.share,'카톡 화면 오른쪽 아래 <b>공유</b> 버튼을 눌러요.'],[PIC.out,'<b>Safari</b>나 <b>Chrome</b>을 골라요.']]:[[PIC.dotsV,'카톡 화면 오른쪽 아래 <b>점 세 개(⋮)</b>를 눌러요.'],[PIC.out,'<b>다른 브라우저로 열기</b>를 눌러요.']],'저절로 열리지 않을 때 이렇게 해 주세요.')},1500);
+  }else if(w==='inapp'){
+    try{await navigator.clipboard.writeText(location.origin+location.pathname);toast('주소를 복사했어요. 크롬이나 사파리에 붙여 넣으세요.')}catch{toast('화면 메뉴에서 다른 브라우저로 열기를 눌러 주세요.')}
+  }
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;drawIns();softDraw()});
+addEventListener('appinstalled',()=>{ask=null;insOff=true;drawIns();softDraw();toast('설치했어요. 홈 화면에서 여행가계부를 열어 보세요.')});
+addEventListener('resize',drawIns);
+
 /* ---------- 누르기 ---------- */
 const ACT={
   tab(v){S.tab=v;S.open='';draw()},
@@ -721,6 +785,7 @@ const ACT={
   noend(){change('종료일을 비웠어요.',[{...trip(),end:''}])},
   pick(v){S={...S,view:'me',trip:v,from:'',to:'',open:'',counted:''};keepTrip();draw();$('sc').scrollTop=0},
   undo(){const l=undoList;$('toast').hidden=true;if(l){undoList=null;put(l);draw()}},
+  install,installLater(){insOff=true;try{localStorage.setItem('vnledger:later',Date.now()+7*864e5)}catch{}drawIns()},
   login,logout,backup,restore(){$('file').click()}
 };
 $('app').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)ACT[b.dataset.a](b.dataset.v)});
@@ -755,7 +820,7 @@ setInterval(()=>{if(seenDay!==today()){seenDay=today();softDraw()}},60000);
 try{me=localStorage.getItem(LAST)||null;S.trip=localStorage.getItem('vnledger:trip')||''}catch{}
 try{const j=JSON.parse(localStorage.getItem('vnledger:rate')||'null');if(j&&isDay(j.day)&&j.r>0)auto=j}catch{}
 {const j=readLocal(me);if(j){items=j.items;pending=j.pending||{}}}
-draw();connect();fetchRate();
+draw();drawIns();connect();fetchRate();
 navigator.storage?.persist?.().catch(()=>{});
 // 새 판을 받았을 때 아직 아무것도 누르지 않았으면 바로 바꾸고, 쓰는 중이면 다음에 열 때 바뀐다.
 let touched=false;
