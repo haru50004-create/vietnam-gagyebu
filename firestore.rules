@@ -1,0 +1,10 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 로그인한 본인만 자기 기록을 읽고 쓴다. 앱은 지운 기록도 표시만 하므로 삭제는 막아 둔다.
+    match /users/{uid}/items/{item} {
+      allow read, create, update: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
