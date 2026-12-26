@@ -849,6 +849,24 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;const n=$('i
 addEventListener('appinstalled',()=>{ask=null;insOff=installed=true;if(waiting){waiting=false;closeForm()}softDraw();if(!gate())toast('설치했어요. 홈 화면에서 여행가계부를 열어 보세요.')});
 addEventListener('resize',drawIns);
 
+/* ---------- 뒤로 가기 ---------- */
+// 폰의 뒤로 가기를 누르면 앱이 꺼지지 않고 위에 열린 창부터 하나씩 닫힌다. 열린 창의 수만큼 방문 기록을 쌓아 둔다.
+const OVER=['form','split','pay'];
+const level=()=>OVER.filter(x=>!$(x).hidden).length+(S.tab!=='home'?1:0);
+function trail(){
+  const have=history.state?.n||0,want=level();
+  for(let n=have+1;n<=want;n++)history.pushState({n},'');
+  if(want<have)history.go(want-have);
+}
+function closeTop(){
+  if(!$('form').hidden)ACT.formClose();
+  else if(!$('split').hidden)closeSplit();
+  else if(!$('pay').hidden)closePay();
+  else{S.tab='home';S.open='';draw()}
+}
+addEventListener('popstate',e=>{for(let n=level()-(e.state?.n||0);n>0;n--)closeTop()});
+{const seen=new MutationObserver(trail);for(const x of [...OVER,'nav'])seen.observe($(x),{attributes:true,attributeFilter:['hidden'],childList:x==='nav'})}
+
 /* ---------- 누르기 ---------- */
 const ACT={
   tab(v){S.tab=v;S.open='';draw()},
