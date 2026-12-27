@@ -2,12 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>여행 가계부(베트남)</title>
+<title>여행 가계부</title>
 <meta name="apple-mobile-web-app-title" content="여행가계부">
-<meta name="description" content="베트남 여행에서 쓴 돈을 적는 개인 가계부 앱. 지폐 버튼과 품목 버튼으로 결제를 적고, 여행 총액, 날짜별과 품목별 집계, 여행 전 지출을 본다. 공동 지출에서는 결제마다 빠질 사람을 골라 나누고 사람별로 결산한다. 백업 파일을 저장하고 불러올 수 있다.">
+<meta name="description" content="여행에서 쓴 돈을 적는 개인 가계부 앱. 베트남, 일본, 태국 등 14곳의 돈을 원화로 바꿔 보여 준다. 지폐 버튼과 품목 버튼으로 결제를 적고, 여행 총액, 날짜별과 품목별 집계, 여행 전 지출을 본다. 공동 지출에서는 결제마다 빠질 사람을 골라 나누고 사람별로 결산한다. 백업 파일을 저장하고 불러올 수 있다.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://haru50004-create.github.io/vietnam-gagyebu/">
-<meta property="og:title" content="여행 가계부(베트남)">
+<meta property="og:title" content="여행 가계부">
 <meta property="og:description" content="버튼만 눌러 쓰는 여행 지출 기록">
 <meta property="og:image" content="https://haru50004-create.github.io/vietnam-gagyebu/og.png">
 <meta property="og:image:width" content="1200">
@@ -102,6 +102,17 @@ nav [aria-current=page]{color:var(--blue)}
 #pay{padding:6px 16px max(16px,env(safe-area-inset-bottom))}
 .top{flex:none;display:grid;grid-template-columns:56px 1fr 56px;align-items:center;height:48px}
 .top h2{font-size:17px;text-align:center}
+.flag{flex:none;display:inline-block;width:1.34em;height:1em;border-radius:2px;box-shadow:0 0 0 1px rgba(21,24,28,.18);vertical-align:-.12em}
+.nats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px -8px 0}
+.nats button{display:flex;align-items:center;gap:9px;min-height:72px;padding:6px 8px;border:1.5px solid var(--edge);border-radius:12px;background:#fff;font-size:18px;font-weight:700;line-height:1.25;text-align:left}
+.nats span{min-width:0;overflow-wrap:anywhere}
+.nats button:active{background:var(--pale)}
+.nats .flag{font-size:26px;border-radius:4px}
+.nats small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.nat{display:flex;align-items:center;gap:12px;min-height:60px;padding:6px 6px 6px 14px;border-radius:12px;background:#f4f6fa;font-size:18px;font-weight:700}
+.nat .flag{font-size:26px;border-radius:4px}
+.nat span{flex:1;min-width:0}
+.nat small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
 .x{display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;background:none}
 .del{height:48px;padding:0;border:0;background:none;color:var(--red);font-weight:600}
 .amt{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;min-height:104px;text-align:center}
@@ -183,7 +194,7 @@ textarea.in{height:300px;padding:12px;line-height:1.5}
 </head>
 <body>
 <div id="app">
-<header id="head"><b>여행 가계부(베트남)</b><span id="tripName"></span><div id="view" role="group" aria-label="개인과 공동 바꾸기" hidden><button data-a="view" data-v="me">개인</button><button data-a="view" data-v="group">공동</button></div></header>
+<header id="head"><b>여행 가계부</b><span id="tripName"></span><div id="view" role="group" aria-label="개인과 공동 바꾸기" hidden><button data-a="view" data-v="me">개인</button><button data-a="view" data-v="group">공동</button></div></header>
 <div id="warn" role="status" hidden></div>
 <main id="main"></main>
 <nav id="nav" aria-label="화면" hidden></nav>
@@ -198,7 +209,9 @@ textarea.in{height:300px;padding:12px;line-height:1.5}
 <script>
 {
 /* 총무: 여행의 group이 켜짐 여부, people이 일행 [{id,name}]이고 나는 id가 'me'다.
-   총무 결제는 g:1이고 dong은 전체 금액, ppl은 함께 나눌 사람의 id다. 결제의 rate는 적을 때의 1동당 원화다. */
+   총무 결제는 g:1이고 dong은 전체 금액, ppl은 함께 나눌 사람의 id다. 결제의 rate는 적을 때의 그 나라 돈 1당 원화다.
+   이름은 dong이지만 여행 간 나라의 돈이다(태국이면 바트). 여행의 nat이 나라이고 없으면 베트남, 결제의 cur가 통화다.
+   결제가 있으면 나라를 못 바꾼다. 섞이면 5만 동이 5만 바트가 되기 때문이다. */
 /* 저장되는 기록은 한 건이 문서 하나다. k: t 여행, p 결제, e 환전, b 여행 전 지출.
    지운 기록은 del:true로 남긴다. u는 마지막으로 고친 시각이고, 더 큰 쪽을 새 기록으로 본다.
    이 이름들을 바꾸면 예전 기록을 못 읽으니 바꾸지 않는다. */
@@ -208,7 +221,51 @@ const fmt=n=>Math.round(+n||0).toLocaleString('en-US');
 const pad=n=>String(n).padStart(2,'0');
 const CATS=['식비','교통','쇼핑','유흥','숙소','기타'];
 const MAX=99999999;
-const WALLET=false; // 지갑과 환전은 잠시 접어 두었다. 기록(k:e)은 그대로 남아 있다.
+/* 나라: [이름, 통화, 돈 이름, 금액 뒤에 붙는 말, 소수 자리, 환율을 보여 줄 단위, 대략의 원화, 지폐 버튼 8개]
+   대략의 원화는 받은 환율이 터무니없는지 볼 때만 쓴다. 통화 하나에 나라 하나씩만 둔다. */
+const NAT=Object.fromEntries(Object.entries({
+  VN:['베트남','VND','동','동',0,1000,.05,[1e3,5e3,1e4,2e4,5e4,1e5,2e5,5e5]],
+  JP:['일본','JPY','엔','엔',0,100,9,[10,50,100,500,1e3,2e3,5e3,1e4]],
+  TH:['태국','THB','바트','바트',2,1,40,[1,5,10,20,50,100,500,1e3]],
+  CN:['중국','CNY','위안','위안',2,1,200,[.1,.5,1,5,10,20,50,100]],
+  US:['미국','USD','달러','달러',2,1,1400,[.25,.5,1,5,10,20,50,100]],
+  LA:['라오스','LAK','킵','킵',0,1000,.06,[500,1e3,2e3,5e3,1e4,2e4,5e4,1e5]],
+  KR:['한국','KRW','원','원',0,1,1,[10,50,100,500,1e3,5e3,1e4,5e4]],
+  TW:['대만','TWD','대만달러','달러',0,1,43,[1,5,10,50,100,200,500,1e3]],
+  PH:['필리핀','PHP','페소','페소',2,1,23,[5,10,20,50,100,200,500,1e3]],
+  HK:['홍콩','HKD','홍콩달러','달러',2,1,180,[1,5,10,20,50,100,500,1e3]],
+  SG:['싱가포르','SGD','싱가포르달러','달러',2,1,1050,[.1,.5,1,2,5,10,50,100]],
+  MY:['말레이시아','MYR','링깃','링깃',2,1,330,[.1,.5,1,5,10,20,50,100]],
+  ID:['인도네시아','IDR','루피아','루피아',0,1000,.08,[500,1e3,2e3,5e3,1e4,2e4,5e4,1e5]],
+  EU:['유럽','EUR','유로','유로',2,1,1550,[.5,1,2,5,10,20,50,100]]
+}).map(([id,[name,cur,money,unit,dec,per,near,bills]])=>[id,{id,name,cur,money,unit,dec,per,near,bills}]));
+const FIRST=['VN','JP','TH','CN','US','LA','KR'];
+const byCur=c=>Object.values(NAT).find(x=>x.cur===c);
+// 국기 그림: flag-icons (MIT, Copyright (c) 2013 Panayiotis Lipiridis). 윈도우 크롬은 국기 이모지를 글자로 보여 줘서 그림을 쓴다.
+const FLAGS={
+  VN:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#da251d" d="M0 0h640v480H0z"/><path fill="#ff0" d="m320 96 84.6 260.5-221.5-161H457l-221.6 161z"/></svg>',
+  JP:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#fff" d="M0 0h640v480H0z"/><circle cx="320" cy="240" r="144" fill="#bc002d"/></svg>',
+  TH:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#a51931" d="M0 0h640v480H0z"/><path fill="#f4f5f8" d="M0 80h640v320H0z"/><path fill="#2d2a4a" d="M0 160h640v160H0z"/></svg>',
+  CN:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#ee1c25" d="M0 0h640v480H0z"/><path fill="#ff0" d="m120 48 42.3 130.3L51.5 97.7h137L77.7 178.4zm99.4 12.4 30-34.5-4 45.5-23.5-39.2 42 18zm44.8 39 41-20.1-21.3 40.3-6.5-45.1 31.8 32.7zm.8 62 45.6-1.6-36 28.1 12.5-43.9 15.7 42.9zM221.3 201l42.7 16.1-44 12 28.5-35.6-2.2 45.6z"/></svg>',
+  US:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#bd3d44" d="M0 0h640v480H0"/><path stroke="#fff" stroke-width="37" d="M0 55.3h640M0 129h640M0 203h640M0 277h640M0 351h640M0 425h640"/><path fill="#192f5d" d="M0 0h364.8v258.5H0"/><marker id="us-a" markerHeight="30" markerWidth="30"><path fill="#fff" d="m14 0 9 27L0 10h28L5 27z"/></marker><path fill="none" marker-mid="url(#us-a)" d="m0 0 16 11h61 61 61 61 60L47 37h61 61 60 61L16 63h61 61 61 61 60L47 89h61 61 60 61L16 115h61 61 61 61 60L47 141h61 61 60 61L16 166h61 61 61 61 60L47 192h61 61 60 61L16 218h61 61 61 61 60z"/></svg>',
+  LA:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#ce1126" d="M0 0h640v480H0z"/><path fill="#002868" d="M0 120h640v240H0z"/><circle cx="320" cy="240" r="96" fill="#fff"/></svg>',
+  KR:'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 480"><defs><clipPath id="kr-a"><path fill-opacity=".7" d="M-95.8-.4h682.7v512H-95.8z"/></clipPath></defs><g fill-rule="evenodd" clip-path="url(#kr-a)" transform="translate(89.8 .4)scale(.9375)"><path fill="#fff" d="M-95.8-.4H587v512H-95.8Z"/><g transform="rotate(-56.3 361.6 -101.3)scale(10.66667)"><g id="kr-c"><path id="kr-b" fill="#000001" d="M-6-26H6v2H-6Zm0 3H6v2H-6Zm0 3H6v2H-6Z"/><use xlink:href="#kr-b" width="100%" height="100%" y="44"/></g><path stroke="#fff" d="M0 17v10"/><path fill="#cd2e3a" d="M0-12a12 12 0 0 1 0 24Z"/><path fill="#0047a0" d="M0-12a12 12 0 0 0 0 24A6 6 0 0 0 0 0Z"/><circle cy="-6" r="6" fill="#cd2e3a"/></g><g transform="rotate(236.3 191.2 62.2)scale(10.66667)"><use xlink:href="#kr-c" width="100%" height="100%"/><path stroke="#fff" d="M0-23.5v3M0 17v3.5m0 3v3"/></g></g></svg>',
+  TW:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><clipPath id="tw-a"><path d="M0 0h640v480H0z"/></clipPath><g clip-path="url(#tw-a)"><path fill="red" d="M0 0h720v480H0z"/><path fill="#000095" d="M0 0h360v240H0z"/><g fill="#fff"><path d="m154 126.9-2.5 9.6 9.4 2.6-1.8-7.1zm46.9 5.1-1.8 7.1 9.4-2.6-2.5-9.6zm-41.8-24-5.1 5.1 1.9 6.9z"/><path d="m155.9 120-1.9 6.9 5.1 5.1z"/><path d="m154 113.1-6.9 6.9 6.9 6.9 1.9-6.9zm14 27.8 5.1 5.1 6.9-1.9zm18.9 5.1 9.6 2.5 2.6-9.4-7.1 1.8z"/><path d="m192 140.9 7.1-1.8 1.8-7.1zm-31.1-1.8 2.6 9.4 9.6-2.5-5.1-5.1zm19.1 5 6.9 1.9 5.1-5.1z"/><path d="m173.1 146 6.9 6.9 6.9-6.9-6.9-1.9zm-12.2-45.1-9.4 2.6 2.5 9.6 5.1-5.1zm-1.8 31.1 1.8 7.1 7.1 1.8zm45-12 1.9-6.9-5.1-5.1z"/><path d="m168 99.1-7.1 1.8-1.8 7.1zm32.9 8.9-1.8-7.1-7.1-1.8zm5.1 18.9 6.9-6.9-6.9-6.9-1.9 6.9z"/><path d="m200.9 108-8.9-8.9-12-3.2-12 3.2-8.9 8.9-3.2 12 3.2 12 8.9 8.9 12 3.2 12-3.2 8.9-8.9 3.2-12z"/><path d="m200.9 132 5.1-5.1-1.9-6.9zm5.1-18.9 2.5-9.6-9.4-2.6 1.8 7.1zm-6.9-12.2-2.6-9.4-9.6 2.5 5.1 5.1zm-26-6.9-9.6-2.5-2.6 9.4 7.1-1.8zm6.9 1.9-6.9-1.9-5.1 5.1z"/><path d="m186.9 94-6.9-6.9-6.9 6.9 6.9 1.9z"/><path d="m192 99.1-5.1-5.1-6.9 1.9zM173.1 146l-9.6 2.5 4.5 16.6 12-12.2zm-5.1 19.1 12 44.9 12-44.9-12-12.2zm-7.1-26-9.4-2.6-4.4 16.4 16.4-4.4z"/><path d="m147.1 152.9-12 45.1 32.9-32.9-4.5-16.6zm-12-20.9L102 165.1l45.1-12.2 4.4-16.4z"/><path d="m154 126.9-6.9-6.9-12 12 16.4 4.5zm0-13.8-2.5-9.6-16.4 4.5 12 12z"/><path d="M135.1 108 90 120l45.1 12 12-12zm90 24-16.6 4.5 4.4 16.4 45.1 12.2z"/><path d="m199.1 139.1-2.6 9.4 16.4 4.4-4.4-16.4zm-12.2 6.9-6.9 6.9 12 12.2 4.5-16.6zm19.1-19.1 2.5 9.6 16.6-4.5-12.2-12z"/><path d="m192 165.1 33.1 32.9-12.2-45.1-16.4-4.4zm7.1-64.2 9.4 2.6 4.4-16.4-16.4 4.4z"/><path d="M225.1 108 258 75.1l-45.1 12-4.4 16.4zm-12.2-20.9L225.1 42 192 75.1l4.5 16.4zm12.2 44.9 44.9-12-44.9-12-12.2 12z"/><path d="m206 113.1 6.9 6.9 12.2-12-16.6-4.5zm-38-38L135.1 42l12 45.1 16.4 4.4z"/><path d="m160.9 100.9 2.6-9.4-16.4-4.4 4.4 16.4z"/><path d="m147.1 87.1-45.1-12 33.1 32.9 16.4-4.5zm39.8 6.9 9.6-2.5-4.5-16.4-12 12z"/><path d="M192 75.1 180 30l-12 45.1 12 12z"/><path d="m173.1 94 6.9-6.9-12-12-4.5 16.4z"/></g><circle cx="180" cy="120" r="51.1" fill="#000095"/><circle cx="180" cy="120" r="45.1" fill="#fff"/></g></svg>',
+  PH:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#0038a8" d="M0 0h640v480H0z"/><path fill="#ce1126" d="M0 240h640v240H0z"/><path fill="#fff" d="M415.7 240 0 480V0"/><path fill="#fcd116" d="M26.7 42.4 41 55l16.6-9.2-7.4 17.5 14 13-19-1.6-8.1 17.2-4.3-18.5L14 71l16.3-10zm323.8 172.3.4 19 18 6.3-18 6.2-.4 19-11.5-15.1-18.2 5.5 10.8-15.6-10.8-15.6 18.2 5.5zM37.2 388.1l8 17.2 19-1.6-13.9 13 7.4 17.5-16.6-9.1-14.4 12.4 3.6-18.7L14 409l18.9-2.4zm114.2-249-6.2 6.2 3.1 47-3 .3-5.7-42.9-5.1 5 7.6 38.4a48 48 0 0 0-17.2 7.1l-21.7-32.4H96l26.4 34.3-2.4 2-31.1-35.5h-8.8v8.8l35.4 31-2 2.5-34.3-26.3v7.1l32.5 21.7q-5.2 7.8-7.1 17.2L66.3 223l-5.1 5 42.9 5.7q-.3 1.6-.3 3.1l-47-3-6.2 6.2 6.2 6.2 47-3.1.3 3.1-42.9 5.7 5 5 38.4-7.6a48 48 0 0 0 7.1 17.2l-32.5 21.7v7.2l34.3-26.3 2 2.4-35.4 31v8.8H89l31-35.4 2.5 2L96 312.2h7.2l21.7-32.5q7.8 5.2 17.2 7.1l-7.6 38.4 5 5 5.7-42.9q1.5.3 3.1.3l-3 47 6.1 6.2 6.3-6.2-3.1-47 3-.3 5.7 43 5.1-5.1-7.6-38.4a48 48 0 0 0 17.2-7.1l21.7 32.5h7.2l-26.4-34.3 2.4-2 31.1 35.4h8.8v-8.8l-35.4-31 2-2.4 34.3 26.3v-7.2l-32.5-21.7q5.2-7.8 7.1-17.2l38.3 7.6 5.1-5-42.9-5.7q.3-1.5.3-3.1l47 3 6.2-6.1-6.2-6.2-47 3-.3-3 42.9-5.7-5-5-38.4 7.5a48 48 0 0 0-7.1-17.2l32.5-21.7v-7.1l-34.3 26.3-2-2.4 35.4-31v-8.9H214l-31 35.5-2.5-2 26.4-34.3h-7.2L178 200.2q-7.8-5.2-17.2-7.1l7.6-38.3-5-5-5.7 42.8-3.1-.3 3-47z"/></svg>',
+  HK:'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 480"><path fill="#ec1b2e" d="M0 0h640v480H0"/><g transform="translate(7.5 -3.5)"><path id="hk-a" fill="#fff" d="M346.3 103.1C267 98 230.6 201.9 305.6 240.3c-26-22.4-20.6-55.3-10.1-72.4l1.9 1.1c-13.8 23.5-11.2 52.7 11.1 71-12.7-12.3-9.5-39 12.1-48.9s23.6-39.3 16.4-49.1q-14.7-25.6 9.3-38.9M307.9 164l-4.7 7.4-1.8-8.6-8.6-2.3 7.8-4.3-.6-8.9 6.5 6.1 8.3-3.3-3.7 8.1 5.6 6.8z"/><use xlink:href="#hk-a" transform="rotate(72 312.5 243.5)"/><use xlink:href="#hk-a" transform="rotate(144 312.5 243.5)"/><use xlink:href="#hk-a" transform="rotate(216 312.5 243.5)"/><use xlink:href="#hk-a" transform="rotate(-72 312.5 243.5)"/></g></svg>',
+  SG:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#fff" d="M0 0h640v480H0z"/><path fill="#ed2939" d="M0 0h640v240H0z"/><path fill="#fff" d="M160.3 32a88.3 88.3 0 1 0 0 176 96.7 96.7 0 0 1 0-176m40.1 14.3L213.9 88l-35.4-25.7h43.8L186.9 88zm48.2 35L262 123l-35.4-25.8h43.8L235 123zM230.2 138l13.5 41.6-35.4-25.7h43.8l-35.4 25.7z"/><path fill="#fff" d="m170.6 138 13.5 41.6-35.4-25.7h43.8L157 179.6zm-18.4-56.7 13.5 41.7-35.4-25.8h43.8L138.7 123z"/></svg>',
+  MY:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#c00" d="M0 0h640v480H0z"/><path fill="#fff" d="M0 34.3h640V480H0z"/><path fill="#c00" d="M0 68.6h640V480H0z"/><path fill="#fff" d="M0 102.9h640V480H0z"/><path fill="#c00" d="M0 137.1h640V480H0z"/><path fill="#fff" d="M0 171.4h640V480H0z"/><path fill="#c00" d="M0 205.7h640V480H0z"/><path fill="#fff" d="M0 240h640v240H0z"/><path fill="#c00" d="M0 260h319v14.3h321V480H0z"/><path fill="#fff" d="M0 308.6h640V480H0z"/><path fill="#c00" d="M0 342.9h640V480H0z"/><path fill="#fff" d="M0 377.1h640V480H0z"/><path fill="#c00" d="M0 411.4h640V480H0z"/><path fill="#fff" d="M0 445.7h640V480H0z"/><path fill="#006" d="M0 0h320v274.3H0z"/><path fill="#fc0" d="m215.3 58 7.1 48.3L249.7 66 235 112.4 277.2 88l-33.4 35.5 48.6-3.9-45.4 17.6 45.4 17.6-48.6-3.9 33.4 35.6L235 162l14.7 46.5-27.3-40.4-7 48.2-7.1-48.2-27.3 40.4 14.6-46.5-42 24.5 33.3-35.6-48.6 4 45.4-17.7-45.4-17.6 48.6 4L153.5 88l42.1 24.5L181 66l27.3 40.4zm-39.5 2a84.3 84.3 0 1 0 0 154.2 94.9 94.9 0 1 1 0-154.1"/></svg>',
+  ID:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#e70011" d="M0 0h640v480H0z"/><path fill="#fff" d="M0 240h640v240H0Z"/></svg>',
+  EU:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><path fill="#039" d="M0 0h640v480H0z"/><path fill="#fc0" d="m320 53.3 6 18.5h19.4L329.7 83l6 18.5L320 90.2l-15.7 11.4 6-18.5-15.7-11.3H314zm80 21.5 6 18.4h19.4l-15.7 11.4 6 18.4-15.7-11.4-15.7 11.4 6-18.4-15.7-11.4H394zm58.6 58.5 6 18.5h19.3L468.3 163l6 18.5-15.7-11.4-15.7 11.4 6-18.5-15.7-11.3h19.4zm21.4 80 6 18.5h19.4L489.7 243l6 18.5-15.7-11.4-15.7 11.4 6-18.5-15.7-11.3H474zm-21.4 80 6 18.5h19.3L468.3 323l6 18.5-15.7-11.4-15.7 11.4 6-18.5-15.7-11.3h19.4zM400 352l6 18.4h19.4l-15.7 11.4 6 18.4-15.7-11.4-15.7 11.4 6-18.4-15.7-11.4H394zm-80 21.4 6 18.5h19.4L329.7 403l6 18.5-15.7-11.4-15.7 11.4 6-18.5-15.7-11.3H314zM240 352l6 18.4h19.4l-15.7 11.4 6 18.4-15.7-11.4-15.7 11.4 6-18.4-15.7-11.4H234zm-58.6-58.6 6 18.5h19.4L191.1 323l6 18.5-15.7-11.4-15.6 11.4 6-18.5-15.7-11.3h19.3zm-21.4-80 6 18.5h19.4L169.7 243l6 18.5-15.7-11.4-15.7 11.4 6-18.5-15.7-11.3H154zm21.4-80 6 18.5h19.4L191.1 163l6 18.5-15.7-11.4-15.6 11.4 6-18.5-15.7-11.3h19.3zM240 74.8l6 18.4h19.4l-15.7 11.4 6 18.4-15.7-11.4-15.7 11.4 6-18.4-15.7-11.4H234z"/></svg>'
+};
+const flag=n=>`<img class="flag" alt="" src="data:image/svg+xml,${encodeURIComponent(FLAGS[n.id])}">`;
+// N은 지금 보고 있는 여행의 나라다. draw()가 정한다. mon은 돈 이름 없이, M은 붙여서 적는다.
+let N=NAT.VN;
+const cut=x=>Math.round((+x||0)*100)/100;
+const mon=(x,n=N)=>n.dec&&cut(x)%1?cut(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):fmt(x);
+const M=(x,n=N)=>mon(x,n)+n.unit;
+const whole=(x,n=N)=>n.dec?cut(x):Math.round(x);
+const WALLET=false; // 지갑과 환전은 잠시 접어 두었다. 기록(k:e)은 그대로 남아 있다. 다시 켤 때는 환전 입력에 소수점(달러, 위안)을 넣어야 한다.
 const isDay=s=>/^(19|20)\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s||'')&&iso(num(s))===s;
 const num=s=>Math.round(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5);
 const iso=n=>new Date(n*864e5).toISOString().slice(0,10);
@@ -240,16 +297,16 @@ function saveLocal(){
 }
 function clean(d,id){
   if(!d||typeof d!=='object'||!['t','p','e','b'].includes(d.k))return null;
-  const o={...d,id,u:+d.u||0},n=(v,m=1e12)=>Math.min(m,Math.max(0,Math.round(+v||0))),s=(v,l)=>String(v??'').slice(0,l);
-  if(o.k==='t'){if(!isDay(o.start))return null;o.name=s(o.name,40)||'베트남 여행';o.end=isDay(o.end)?o.end:'';o.rate=Math.max(0,+o.rate||0);
+  const o={...d,id,u:+d.u||0},n=(v,m=1e12)=>Math.min(m,Math.max(0,Math.round(+v||0))),d2=(v,m=1e12)=>Math.min(m,Math.max(0,cut(v))),s=(v,l)=>String(v??'').slice(0,l);
+  if(o.k==='t'){if(!isDay(o.start))return null;if(!NAT[o.nat])delete o.nat;o.name=s(o.name,40)||(NAT[o.nat]||NAT.VN).name+' 여행';o.end=isDay(o.end)?o.end:'';o.rate=Math.max(0,+o.rate||0);
     const seen={me:1};
     const ppl=Array.isArray(o.people)?o.people:[];
     o.people=[{id:'me',name:s(ppl.find(x=>x?.id==='me')?.name,12)||'나'},...(Array.isArray(o.people)?o.people:[]).filter(x=>x&&/^[a-z0-9]{2,20}$/.test(x.id)&&!seen[x.id]&&(seen[x.id]=1)).slice(0,9).map(x=>({id:x.id,name:s(x.name,12)||'일행'}))];
     o.group=!!o.group&&o.people.length>1}
   else{if(!isDay(o.day)||!o.trip)return null;o.trip=s(o.trip,80)}
-  if(o.k==='p'){o.dong=n(o.dong,MAX);o.time=/^\d\d:\d\d$/.test(o.time)?o.time:'00:00';o.cat=CATS.includes(o.cat)?o.cat:'기타';o.memo=s(o.memo,60);o.rate=Math.max(0,+o.rate||0);
+  if(o.k==='p'){o.dong=d2(o.dong,MAX);if(!byCur(o.cur))delete o.cur;o.time=/^\d\d:\d\d$/.test(o.time)?o.time:'00:00';o.cat=CATS.includes(o.cat)?o.cat:'기타';o.memo=s(o.memo,60);o.rate=Math.max(0,+o.rate||0);
     if(o.g){o.ppl=[...new Set((Array.isArray(o.ppl)?o.ppl:[]).filter(x=>/^[a-z0-9]{2,20}$/.test(x)))];if(!o.ppl.length)return null}}
-  if(o.k==='e'){o.won=n(o.won);o.dong=n(o.dong)}
+  if(o.k==='e'){o.won=n(o.won);o.dong=d2(o.dong)}
   if(o.k==='b'){o.won=n(o.won);o.memo=s(o.memo,60)}
   return o;
 }
@@ -366,33 +423,52 @@ async function logout(){
 }
 
 /* ---------- 환율 ---------- */
-// auto.r은 1동이 몇 원인지, auto.day는 그 환율의 날짜다. 마지막으로 받은 것을 폰에 남겨 인터넷이 없을 때 쓴다.
-let auto=null;
-function takeRate(r,day){
-  if(!(r>0.01&&r<1)||!isDay(day)||(auto&&auto.day>day)||(auto&&auto.day===day&&auto.r===r))return;
-  auto={r,day};try{localStorage.setItem('vnledger:rate',JSON.stringify(auto))}catch{}
-  softDraw();if(P)drawPay();
+// auto[통화]={r: 그 돈 1이 몇 원인지, day: 환율 날짜}. 마지막으로 받은 것을 폰에 남겨 인터넷이 없을 때 쓴다.
+// 한 번에 모든 나라 것을 받아 두어서, 인터넷 없이 다른 나라 여행을 만들어도 원화가 나온다.
+let auto={};
+function takeRates(krw,day){
+  if(!isDay(day))return false;
+  let got=false,changed=false;
+  for(const n of Object.values(NAT)){
+    const r=1/krw[n.cur.toLowerCase()],had=auto[n.cur];
+    if(n.id==='KR'||!(r>n.near/4&&r<n.near*4))continue;
+    got=true;
+    if(had&&(had.day>day||(had.day===day&&had.r===r)))continue;
+    auto[n.cur]={r,day};changed=true;
+  }
+  if(changed){try{localStorage.setItem('vnledger:rates',JSON.stringify(auto))}catch{}softDraw();if(P)drawPay();if(P&&!$('split').hidden)drawSplit()}
+  return got;
 }
 // 날마다 새 환율이 나온다. 브라우저가 며칠 전 것을 다시 쓰지 않게 no-cache로 묻고, 안 되면 예비 주소를 쓴다.
-const RATES=['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/vnd.min.json','https://latest.currency-api.pages.dev/v1/currencies/vnd.min.json'];
+const RATES=['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/krw.min.json','https://latest.currency-api.pages.dev/v1/currencies/krw.min.json'];
 let askedRate=0;
 async function fetchRate(){
-  if(auto?.day===today()||navigator.onLine===false||Date.now()-askedRate<6e5)return;
+  if(Object.values(NAT).every(n=>n.id==='KR'||auto[n.cur]?.day===today())||navigator.onLine===false||Date.now()-askedRate<6e5)return;
   askedRate=Date.now();
   for(const u of RATES)try{
     const r=await limit(fetch(u,{cache:'no-cache'}),10000);
     if(!r.ok)continue;
     const j=await r.json();
-    if(j.vnd.krw>0)return takeRate(+j.vnd.krw,j.date);
+    if(takeRates(j.krw,j.date))return;
   }catch{}
   askedRate=0;
 }
-const rateOf=t=>t.rate?t.rate/1000:auto?.r||0;
+// 여행의 나라. 결제가 있으면 처음 적은 결제의 통화를 따른다. 두 폰에서 나라 바꾸기와 결제가 엇갈려도 적은 돈이 다른 나라 돈으로 바뀌지 않는다.
+function natOf(t){
+  let p=null;
+  if(t)for(const id in items){const o=items[id];if(o.k==='p'&&!o.del&&o.trip===t.id&&o.cur&&(!p||o.id<p.id))p=o}
+  return byCur(p?.cur)||NAT[t?.nat]||NAT.VN;
+}
+const locked=t=>list('p',t.id).length+list('e',t.id).length>0;
+const rateOf=(t,n=N)=>n.id==='KR'?1:t.rate?t.rate/n.per:auto[n.cur]?.r||0;
+const perText=n=>fmt(n.per)+n.money;
 function rateText(t){
-  if(t.rate)return '1,000동 = '+t.rate+'원 (직접 정한 환율)';
-  if(!auto)return '환율을 아직 못 받아서 동으로만 보여요.';
-  const old=num(today())-num(auto.day);
-  return '1,000동 = '+(auto.r*1000).toFixed(1)+'원 ('+kd(auto.day)+' 환율'+(old>1?', '+old+'일 전':'')+')';
+  if(N.id==='KR')return '';
+  if(t.rate)return perText(N)+' = '+t.rate+'원 (직접 정한 환율)';
+  const a=auto[N.cur];
+  if(!a)return '환율을 아직 못 받아서 원화로는 안 보여요.';
+  const old=num(today())-num(a.day);
+  return perText(N)+' = '+(a.r*N.per).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})+'원 ('+kd(a.day)+' 환율'+(old>1?', '+old+'일 전':'')+')';
 }
 
 /* ---------- 계산 ---------- */
@@ -409,7 +485,7 @@ function trip(){
 }
 // 총무 화면은 전체 금액을, 개인 화면은 내 결제와 총무 결제 중 내 몫을 센다. w는 원화다.
 function calc(t,view){
-  const all=list('p',t.id).sort(byTime),grp=(view||S.view)==='group',cur=rateOf(t);
+  const all=list('p',t.id).sort(byTime),grp=(view||S.view)==='group',n=natOf(t),cur=rateOf(t,n);
   const pays=all.filter(p=>grp?p.g:!p.g||p.ppl.includes('me')).map(p=>{const d=p.g&&!grp?p.dong/p.ppl.length:p.dong;return {...p,dong:d,whole:p.dong,w:d*(t.rate?cur:p.rate||cur)}});
   const T=today(),ex=list('e',t.id).sort((a,b)=>a.day<b.day?-1:1),pre=list('b',t.id).sort((a,b)=>a.day<b.day?-1:1);
   const inside=pays.filter(p=>p.day>=t.start&&(!t.end||p.day<=t.end));
@@ -418,17 +494,18 @@ function calc(t,view){
   // 끝난 날을 비워 둔 지난 여행은 마지막 결제일까지로 센다.
   if(!t.end&&trips().some(x=>x.start>t.start&&x.start<=T))last=inside.length?inside[inside.length-1].day:t.start;
   const nth=last<t.start?0:num(last)-num(t.start)+1,dong=sum(inside,'dong');
-  return {grp,T,pays,inside,ex,pre,exWon,exDong,rate,last,nth,dong,out:pays.length-inside.length,spent:sum(all.filter(p=>(p.pm||'cash')==='cash'),'dong'),preWon:sum(pre,'won')};
+  return {n,two:!!rate&&n.id!=='KR',grp,T,pays,inside,ex,pre,exWon,exDong,rate,last,nth,dong,out:pays.length-inside.length,spent:sum(all.filter(p=>(p.pm||'cash')==='cash'),'dong'),preWon:sum(pre,'won')};
 }
+// two: 원화와 그 나라 돈을 함께 보여 주나. 한국 여행은 둘이 같아서 한 번만 보여 준다.
 const won=(d,c)=>c.rate?fmt(d*c.rate)+'원':'';
 const W=(l,c)=>c.rate?fmt(sum(l,'w'))+'원':'';
 const nameOf=(t,id)=>{const n=t.people?.find(x=>x.id===id)?.name;return id==='me'?(!n||n==='나'?'나':n+' (나)'):n||'일행'};
 // 사람별 몫. 반올림하고 남는 끝자리는 총무(나)에게 넣어 합계를 맞춘다.
 function shares(t,c){
   const ids=[...new Set([...(t.people||[]).map(x=>x.id),...c.inside.flatMap(p=>p.ppl)])];
-  const out=ids.map(id=>{const l=c.inside.filter(p=>p.ppl.includes(id)).map(p=>({...p,dong:p.dong/p.ppl.length,w:p.w/p.ppl.length}));return{id,name:nameOf(t,id),l,dong:Math.round(sum(l,'dong')),w:Math.round(sum(l,'w'))}});
+  const out=ids.map(id=>{const l=c.inside.filter(p=>p.ppl.includes(id)).map(p=>({...p,dong:p.dong/p.ppl.length,w:p.w/p.ppl.length}));return{id,name:nameOf(t,id),l,dong:whole(sum(l,'dong'),c.n),w:Math.round(sum(l,'w'))}});
   const me=out.find(x=>x.id==='me');
-  if(me&&me.l.length)for(const f of ['dong','w'])me[f]+=Math.round(sum(c.inside,f))-sum(out,f);
+  if(me&&me.l.length){me.dong=whole(me.dong+whole(sum(c.inside,'dong'),c.n)-sum(out,'dong'),c.n);me.w+=Math.round(sum(c.inside,'w'))-sum(out,'w')}
   return out;
 }
 const size=s=>s.length>11?' long':'';
@@ -437,39 +514,39 @@ const size=s=>s.length>11?' long':'';
 const note=(p,c)=>{
   const t=trip(),a=[];if(p.memo)a.push(p.memo);
   if(p.g&&!c.grp)a.push('공동 '+p.ppl.length+'명 중 내 몫');
-  if(p.g&&c.grp){const no=(t.people||[]).filter(x=>!p.ppl.includes(x.id));a.push(p.ppl.length+'명 · 1인 '+fmt(p.dong/p.ppl.length)+'동');if(no.length)a.push(no.map(x=>nameOf(t,x.id)).join(', ')+' 빠짐')}
+  if(p.g&&c.grp){const no=(t.people||[]).filter(x=>!p.ppl.includes(x.id));a.push(p.ppl.length+'명 · 1인 '+M(p.dong/p.ppl.length));if(no.length)a.push(no.map(x=>nameOf(t,x.id)).join(', ')+' 빠짐')}
   return a.map(x=>`<small>${esc(x)}</small>`).join('');
 };
-const payRow=(p,c,day)=>`<div class="row"><span class="t">${day?`<small>${sd(p.day)}</small>`:''}${esc(p.time)}</span><span class="m">${esc(p.cat)}${note(p,c)}</span><span class="a">${fmt(p.dong)}동<small>${W([p],c)}</small></span><button class="fix" data-a="edit" data-v="${esc(p.id)}" aria-label="${esc(p.time+' '+p.cat+' '+fmt(p.dong)+'동 수정')}">수정</button></div>`;
-const headline=(c,cls)=>{const w=W(c.inside,c)||fmt(c.dong)+'동';return `<div class="big ${cls}${size(w)}">${w}</div>`};
+const payRow=(p,c,day)=>`<div class="row"><span class="t">${day?`<small>${sd(p.day)}</small>`:''}${esc(p.time)}</span><span class="m">${esc(p.cat)}${note(p,c)}</span><span class="a">${M(p.dong)}<small>${c.two?W([p],c):''}</small></span><button class="fix" data-a="edit" data-v="${esc(p.id)}" aria-label="${esc(p.time+' '+p.cat+' '+M(p.dong)+' 수정')}">수정</button></div>`;
+const headline=(c,cls)=>{const w=W(c.inside,c)||M(c.dong);return `<div class="big ${cls}${size(w)}">${w}</div>`};
 function home(t,c){
   const td=c.pays.filter(p=>p.day===c.T),mine=c.grp&&shares(t,c).find(x=>x.id==='me');
   return `<div style="padding:8px 24px 0"><h1 class="lead">${c.grp?'우리 일행이 함께 쓴 돈':'이번 여행 얼마 썼어?'}</h1>${headline(c,'home')}
-<div class="pair" style="align-items:center"><span class="sub">${c.rate?fmt(c.dong)+'동':''}</span><button class="link" data-a="tab" data-v="trip">${c.nth?kd(t.start)+'부터 · '+c.nth+'일째':kd(t.start)+'에 시작'}</button></div>
-<p class="sub" style="margin:-6px 0 8px;font-size:13px">${rateText(t)}</p>
-<div class="box" style="margin-top:0;font-size:15px">${c.grp?`<div class="pair"><span style="color:var(--mute)">그중 내 몫 (개인 지출에 들어가요)</span><span>${c.rate?fmt(mine.w)+'원':fmt(mine.dong)+'동'}</span></div>`:`${WALLET?`<div class="pair"><span style="color:var(--mute)">지갑에 남은 돈</span><span>${c.ex.length?fmt(c.exDong-c.spent)+'동':'환전 기록 없음'}</span></div>`:''}<div class="pair"><span style="color:var(--mute)">여행 전에 쓴 돈 (따로)</span><span>${fmt(c.preWon)}원</span></div>`}</div></div>
-<div class="scroll" id="sc"><h2 style="font-size:17px;font-weight:700">오늘 ${td.length}번 결제 · ${fmt(sum(td,'dong'))}동</h2>${td.length?td.slice().reverse().map(p=>payRow(p,c)).join(''):`<p class="empty">아래 ${c.grp?'공동 지출':'지출'} 버튼을 누르면 오늘 ${c.grp?'함께 ':''}쓴 돈이 여기에 쌓여요.</p>`}</div>
+<div class="pair" style="align-items:center"><span class="sub">${c.two?M(c.dong):''}</span><button class="link" data-a="tab" data-v="trip">${c.nth?kd(t.start)+'부터 · '+c.nth+'일째':kd(t.start)+'에 시작'}</button></div>
+<p class="sub" style="margin:-6px 0 8px;font-size:13px">${esc(rateText(t))}</p>
+<div class="box" style="margin-top:0;font-size:15px">${c.grp?`<div class="pair"><span style="color:var(--mute)">그중 내 몫 (개인 지출에 들어가요)</span><span>${c.rate?fmt(mine.w)+'원':M(mine.dong)}</span></div>`:`${WALLET?`<div class="pair"><span style="color:var(--mute)">지갑에 남은 돈</span><span>${c.ex.length?M(c.exDong-c.spent):'환전 기록 없음'}</span></div>`:''}<div class="pair"><span style="color:var(--mute)">여행 전에 쓴 돈 (따로)</span><span>${fmt(c.preWon)}원</span></div>`}</div></div>
+<div class="scroll" id="sc"><h2 style="font-size:17px;font-weight:700">오늘 ${td.length}번 결제 · ${M(sum(td,'dong'))}</h2>${td.length?td.slice().reverse().map(p=>payRow(p,c)).join(''):`<p class="empty">아래 ${c.grp?'공동 지출':'지출'} 버튼을 누르면 오늘 ${c.grp?'함께 ':''}쓴 돈이 여기에 쌓여요.</p>`}</div>
 <div style="flex:none;padding:10px 24px 14px"><button class="go" data-a="pay">${c.grp?'공동 지출':'지출'}</button></div>`;
 }
 const catBlock=(set,c)=>{
   const total=sum(set,'dong'),cats=CATS.map(k=>({k,l:set.filter(p=>p.cat===k)})).map(x=>({...x,v:sum(x.l,'dong')})).filter(x=>x.l.length).sort((a,b)=>b.v-a.v);
   return `<h2 style="margin:22px 0 2px">품목별 <small style="font-size:13px;font-weight:400;color:var(--mute)">누르면 결제가 보여요</small></h2>`+cats.map(x=>{
     const pct=total?x.v/total*100:0,on=S.open==='c:'+x.k;
-    return `<button class="cat" data-a="open" data-v="c:${x.k}" aria-expanded="${on}"><span class="n"><span>${x.k} <small>${pct>0&&pct<1?'1% 미만':Math.round(pct)+'%'}</small></span><b>${W(x.l,c)||fmt(x.v)+'동'}</b>${chev}</span><span class="g"><span><i style="width:${pct.toFixed(1)}%"></i></span><span>${c.rate?fmt(x.v)+'동':x.l.length+'번'}</span></span></button>${on?`<div class="open">${x.l.map(p=>payRow(p,c,true)).join('')}</div>`:''}`}).join('');
+    return `<button class="cat" data-a="open" data-v="c:${x.k}" aria-expanded="${on}"><span class="n"><span>${x.k} <small>${pct>0&&pct<1?'1% 미만':Math.round(pct)+'%'}</small></span><b>${W(x.l,c)||M(x.v)}</b>${chev}</span><span class="g"><span><i style="width:${pct.toFixed(1)}%"></i></span><span>${c.two?M(x.v):x.l.length+'번'}</span></span></button>${on?`<div class="open">${x.l.map(p=>payRow(p,c,true)).join('')}</div>`:''}`}).join('');
 };
 const byCat=l=>CATS.map(k=>({k,l:l.filter(p=>p.cat===k)})).filter(x=>x.l.length).sort((a,b)=>sum(b.l,'dong')-sum(a.l,'dong'));
 function settle(t,c){
   const who=shares(t,c).sort((a,b)=>(a.id==='me')-(b.id==='me'));
   return `<div class="scroll" id="sc"><h1 class="lead" style="font-size:15px">함께 쓴 돈 모두</h1>${headline(c,'')}
-<div class="sub">${c.rate?fmt(c.dong)+'동 · ':''}${c.inside.length}번 결제 · ${kd(t.start)}부터</div>
-${c.inside.length?`<h2 style="margin:22px 0 2px">사람별 <small style="font-size:13px;font-weight:400;color:var(--mute)">누르면 품목이 보여요</small></h2>${who.map(x=>{const on=S.open==='w:'+x.id;return `<button class="per" data-a="open" data-v="w:${esc(x.id)}" aria-expanded="${on}"><span>${esc(x.name)}<small>${x.l.length}번 함께 씀</small></span><b>${c.rate?fmt(x.w)+'원':fmt(x.dong)+'동'}${c.rate?`<small>${fmt(x.dong)}동</small>`:''}</b>${chev}</button>${on?`<div class="open" style="padding:10px 12px;margin-top:8px">${byCat(x.l).map(y=>`<div class="pair" style="padding:5px 0"><span>${y.k}</span><span>${W(y.l,c)||fmt(sum(y.l,'dong'))+'동'}${c.rate?` <small style="font-size:13px;font-weight:400;color:var(--mute)">${fmt(sum(y.l,'dong'))}동</small>`:''}</span></div>`).join('')||'<p class="sub">함께 쓴 결제가 없어요.</p>'}</div>`:''}`}).join('')}
+<div class="sub">${c.two?M(c.dong)+' · ':''}${c.inside.length}번 결제 · ${kd(t.start)}부터</div>
+${c.inside.length?`<h2 style="margin:22px 0 2px">사람별 <small style="font-size:13px;font-weight:400;color:var(--mute)">누르면 품목이 보여요</small></h2>${who.map(x=>{const on=S.open==='w:'+x.id;return `<button class="per" data-a="open" data-v="w:${esc(x.id)}" aria-expanded="${on}"><span>${esc(x.name)}<small>${x.l.length}번 함께 씀</small></span><b>${c.rate?fmt(x.w)+'원':M(x.dong)}${c.two?`<small>${M(x.dong)}</small>`:''}</b>${chev}</button>${on?`<div class="open" style="padding:10px 12px;margin-top:8px">${byCat(x.l).map(y=>`<div class="pair" style="padding:5px 0"><span>${y.k}</span><span>${W(y.l,c)||M(sum(y.l,'dong'))}${c.two?` <small style="font-size:13px;font-weight:400;color:var(--mute)">${M(sum(y.l,'dong'))}</small>`:''}</span></div>`).join('')||'<p class="sub">함께 쓴 결제가 없어요.</p>'}</div>`:''}`}).join('')}
 <button class="go mid" style="margin-top:16px" data-a="copy">카톡에 보낼 결산 복사</button>`+catBlock(c.inside,c):'<p class="empty">공동 지출을 적으면 사람별로 얼마인지 여기에 나와요.</p>'}</div>`;
 }
 function settleText(t){
-  const c=calc(t,'group'),m=(d,w)=>c.rate?fmt(w)+'원 ('+fmt(d)+'동)':fmt(d)+'동';
+  const c=calc(t,'group'),m=(d,w)=>c.two?fmt(w)+'원 ('+M(d)+')':M(d);
   const l=[t.name+' 결산',kd(t.start)+(c.last>t.start?'부터 '+kd(c.last)+'까지':''),'함께 쓴 돈 '+m(c.dong,sum(c.inside,'w')),''];
-  for(const x of shares(t,c)){if(!x.l.length)continue;l.push((x.name==='나'?'총무':x.name.replace(/ \(나\)$/,''))+'  '+m(x.dong,x.w));for(const y of byCat(x.l))l.push('  '+y.k+' '+(W(y.l,c)||fmt(sum(y.l,'dong'))+'동'))}
-  if(c.rate)l.push('',t.rate?'원화는 1,000동에 '+t.rate+'원으로 계산했어요.':'원화는 결제를 적을 때의 환율로 계산했어요.');
+  for(const x of shares(t,c)){if(!x.l.length)continue;l.push((x.name==='나'?'총무':x.name.replace(/ \(나\)$/,''))+'  '+m(x.dong,x.w));for(const y of byCat(x.l))l.push('  '+y.k+' '+(W(y.l,c)||M(sum(y.l,'dong'))))}
+  if(c.two)l.push('',t.rate?'원화는 '+perText(N)+'에 '+t.rate+'원으로 계산했어요.':'원화는 결제를 적을 때의 환율로 계산했어요.');
   return l.join('\n');
 }
 function stats(t,c){
@@ -485,16 +562,16 @@ function stats(t,c){
   if(n>1){
     const days=[];for(let i=Math.max(0,n-60);i<n;i++){const d=iso(num(from)+i);days.push({d,v:sum(set.filter(p=>p.day===d),'dong')})}
     const top=Math.max(1,...days.map(x=>x.v)),od=S.open.startsWith('d:')?S.open.slice(2):'';
-    const short=v=>v?(v>=1e4?+(v/1e4).toFixed(v<1e6?1:0)+'만':fmt(v)):'';
-    bars=`<h2 style="margin-top:18px">날짜별 <small style="font-size:13px;font-weight:400;color:var(--mute)">동 · 누르면 그날 결제가 보여요</small></h2><div class="days${days.some(x=>x.d===od)?' sel':''}" id="bars">${days.map(x=>`<button class="day" data-a="open" data-v="d:${x.d}" aria-expanded="${x.d===od}" aria-label="${kd(x.d)} ${fmt(x.v)}동"><b>${short(x.v)}</b><i style="height:${x.v?Math.max(3,Math.round(x.v/top*88)):1}px"></i><span>${sd(x.d)}<br>${wd(x.d)}</span></button>`).join('')}</div>`;
-    if(days.some(x=>x.d===od)){const l=set.filter(p=>p.day===od);bars+=`<div class="open" style="margin-top:8px"><h3>${kd(od)} · ${l.length}번 결제 · ${fmt(sum(l,'dong'))}동</h3>${l.map(p=>payRow(p,c)).join('')||'<p class="empty" style="padding:8px 0 14px">이날은 결제가 없어요.</p>'}</div>`}
+    const short=v=>v?(v>=1e4?+(v/1e4).toFixed(v<1e6?1:0)+'만':mon(v)):'';
+    bars=`<h2 style="margin-top:18px">날짜별 <small style="font-size:13px;font-weight:400;color:var(--mute)">${N.unit} · 누르면 그날 결제가 보여요</small></h2><div class="days${days.some(x=>x.d===od)?' sel':''}" id="bars">${days.map(x=>`<button class="day" data-a="open" data-v="d:${x.d}" aria-expanded="${x.d===od}" aria-label="${kd(x.d)} ${M(x.v)}"><b>${short(x.v)}</b><i style="height:${x.v?Math.max(3,Math.round(x.v/top*88)):1}px"></i><span>${sd(x.d)}<br>${wd(x.d)}</span></button>`).join('')}</div>`;
+    if(days.some(x=>x.d===od)){const l=set.filter(p=>p.day===od);bars+=`<div class="open" style="margin-top:8px"><h3>${kd(od)} · ${l.length}번 결제 · ${M(sum(l,'dong'))}</h3>${l.map(p=>payRow(p,c)).join('')||'<p class="empty" style="padding:8px 0 14px">이날은 결제가 없어요.</p>'}</div>`}
   }
   const seg=[['today','오늘'],['all','여행 전체'],['range','기간 지정']].map(([k,n])=>`<button data-a="period" data-v="${k}" aria-pressed="${S.period===k}">${n}</button>`).join('');
   return `<div class="scroll" id="sc"><h1 class="lead" style="font-size:15px">이번 여행에서 지금까지 쓴 돈</h1>${headline(c,'')}
-<div class="sub">${c.rate?fmt(c.dong)+'동 · ':''}${kd(t.start)}부터</div><div class="sub">여행 전에 쓴 돈은 따로 ${fmt(c.preWon)}원</div>
+<div class="sub">${c.two?M(c.dong)+' · ':''}${kd(t.start)}부터</div><div class="sub">여행 전에 쓴 돈은 따로 ${fmt(c.preWon)}원</div>
 <div class="seg">${seg}</div>
 ${S.period==='range'?`<div class="two" style="margin-top:12px"><label>언제부터<input class="in" type="date" data-c="from" value="${S.from}"></label><label>언제까지<input class="in" type="date" data-c="to" value="${S.to}"></label></div>`:''}
-<div class="sub" style="margin-top:18px">${title}</div><div style="font-size:28px;font-weight:700;line-height:1.3">${W(set,c)||fmt(total)+'동'}</div><div class="sub">${c.rate?fmt(total)+'동 · ':''}${set.length}번 결제</div>${S.period==='all'&&set.length&&c.nth>1?`<div class="sub">하루 평균 ${c.rate?fmt(sum(set,'w')/c.nth)+'원':fmt(total/c.nth)+'동'} (${c.nth}일)</div>`:''}
+<div class="sub" style="margin-top:18px">${title}</div><div style="font-size:28px;font-weight:700;line-height:1.3">${W(set,c)||M(total)}</div><div class="sub">${c.two?M(total)+' · ':''}${set.length}번 결제</div>${S.period==='all'&&set.length&&c.nth>1?`<div class="sub">하루 평균 ${c.rate?fmt(sum(set,'w')/c.nth)+'원':M(total/c.nth)} (${c.nth}일)</div>`:''}
 ${set.length?bars+catBlock(set,c):'<p class="empty">이 기간에는 결제가 없어요.</p>'}</div>`;
 }
 function countText(c){
@@ -502,16 +579,16 @@ function countText(c){
   if(!c.ex.length)return ['환전 기록을 먼저 넣으면 맞춰볼 수 있어요.',''];
   if(!v)return ['지갑을 세어 넣으면 기록과 맞는지 알려줘요.',''];
   const d=+v-(c.exDong-c.spent);
-  return d===0?['기록과 딱 맞아요.','#1546c8']:d<0?[fmt(-d)+'동이 모자라요. 빠뜨린 지출이 있는지 보세요.','#b3261e']:[fmt(d)+'동이 더 있어요. 잘못 적은 금액이 있는지 보세요.','#b3261e'];
+  return d===0?['기록과 딱 맞아요.','#1546c8']:d<0?[M(-d)+'이 모자라요. 빠뜨린 지출이 있는지 보세요.','#b3261e']:[M(d)+'이 더 있어요. 잘못 적은 금액이 있는지 보세요.','#b3261e'];
 }
 const money=(a,b,s,id,kind)=>`<div class="row"><span class="m" style="font-weight:500">${a}<small>${b}</small></span><span class="a" style="font-size:16px">${s}</span><button class="fix" data-a="form" data-v="${kind}:${esc(id)}" aria-label="${a} 수정">수정</button></div>`;
 function wallet(t,c){
   const left=c.exDong-c.spent,m=countText(c);
-  return `<div class="scroll" id="sc"><h1 class="lead" style="font-size:15px">지갑에 있어야 할 돈</h1>${c.ex.length?`<div class="big${size(fmt(left)+'동')}">${left<0?'−':''}${fmt(Math.abs(left))}동</div><div class="sub">${won(Math.abs(left),c)}</div>${left<0?'<p class="sub err">환전한 돈보다 더 썼어요. 빠뜨린 환전이 있는지 보세요.</p>':''}`:'<p style="font-size:20px;font-weight:600;margin-top:4px">환전한 돈을 넣으면 남은 돈이 보여요.</p>'}
-<div class="box"><div class="pair"><span>환전한 돈</span><span>${fmt(c.exDong)}동</span></div><div class="pair"><span>현금으로 쓴 돈</span><span>−${fmt(c.spent)}동</span></div></div>
-<h2 style="margin-top:22px">환전 기록</h2>${c.ex.map(e=>money(fmt(e.won)+'원',kd(e.day)+(e.dong?', 1,000동 = '+(e.won/e.dong*1000).toFixed(1)+'원':''),fmt(e.dong)+'동',e.id,'e')).join('')||'<p class="empty" style="padding:8px 0">아직 없어요. 현지에서 뽑은 현금도 여기에 넣으세요.</p>'}
+  return `<div class="scroll" id="sc"><h1 class="lead" style="font-size:15px">지갑에 있어야 할 돈</h1>${c.ex.length?`<div class="big${size(M(left))}">${left<0?'−':''}${M(Math.abs(left))}</div><div class="sub">${won(Math.abs(left),c)}</div>${left<0?'<p class="sub err">환전한 돈보다 더 썼어요. 빠뜨린 환전이 있는지 보세요.</p>':''}`:'<p style="font-size:20px;font-weight:600;margin-top:4px">환전한 돈을 넣으면 남은 돈이 보여요.</p>'}
+<div class="box"><div class="pair"><span>환전한 돈</span><span>${M(c.exDong)}</span></div><div class="pair"><span>현금으로 쓴 돈</span><span>−${M(c.spent)}</span></div></div>
+<h2 style="margin-top:22px">환전 기록</h2>${c.ex.map(e=>money(fmt(e.won)+'원',kd(e.day)+(e.dong?', '+perText(N)+' = '+(e.won/e.dong*N.per).toFixed(1)+'원':''),M(e.dong),e.id,'e')).join('')||'<p class="empty" style="padding:8px 0">아직 없어요. 현지에서 뽑은 현금도 여기에 넣으세요.</p>'}
 <button class="line" style="margin-top:10px" data-a="form" data-v="e:">환전 추가</button>
-<h2 style="margin-top:26px">지갑 돈과 맞춰보기</h2><label style="margin-top:4px">직접 세어 본 돈 (동)<input class="in" style="height:54px;font-size:20px;font-weight:600" inputmode="numeric" autocomplete="off" placeholder="숫자만 넣으세요" data-c="counted" data-money value="${esc(S.counted)}"></label>
+<h2 style="margin-top:26px">지갑 돈과 맞춰보기</h2><label style="margin-top:4px">직접 세어 본 돈 (${N.unit})<input class="in" style="height:54px;font-size:20px;font-weight:600" inputmode="numeric" autocomplete="off" placeholder="숫자만 넣으세요" data-c="counted" data-money value="${esc(S.counted)}"></label>
 <p id="countMsg" role="status" style="margin-top:8px;min-height:46px;font-size:15px;font-weight:500;color:${m[1]||'var(--mute)'}">${m[0]}</p></div>`;
 }
 function tripView(t,c){
@@ -519,12 +596,12 @@ function tripView(t,c){
   return `<div class="scroll" id="sc"><div class="pair" style="align-items:center"><h1 style="font-size:28px;font-weight:700;line-height:1.25;overflow-wrap:anywhere">${esc(t.name)}</h1><button class="fix" data-a="form" data-v="t:${esc(t.id)}" aria-label="여행 설정">설정</button></div>
 <div class="two" style="margin-top:10px"><label>여행 시작일<input class="in" type="date" data-c="start" value="${t.start}"></label><label>종료일 (비워도 돼요)<input class="in" type="date" data-c="end" value="${t.end}"></label></div>
 ${t.end?'<div style="text-align:right"><button class="link" data-a="noend">종료일 비우기</button></div>':''}
-<p style="margin-top:8px;font-size:15px">${c.nth?kd(t.start)+'부터 '+c.nth+'일 동안 '+(W(c.inside,c)||fmt(c.dong)+'동')+(c.grp?' 함께 썼어요.':' 썼어요.'):kd(t.start)+'에 시작해요.'}</p>
+<p style="margin-top:8px;font-size:15px">${c.nth?kd(t.start)+'부터 '+c.nth+'일 동안 '+(W(c.inside,c)||M(c.dong))+(c.grp?' 함께 썼어요.':' 썼어요.'):kd(t.start)+'에 시작해요.'}</p>
 ${c.out?`<p class="sub err">이 날짜 밖의 결제 ${c.out}건은 합계에서 빠져요.</p>`:''}
 <h2 style="margin-top:24px">여행 전 지출</h2><p class="sub" style="font-size:14px">항공권, 숙소처럼 떠나기 전에 낸 돈</p>${c.pre.map(b=>money(esc(b.memo)||'여행 전 지출',kd(b.day),fmt(b.won)+'원',b.id,'b')).join('')}
 <button class="line" style="margin-top:10px" data-a="form" data-v="b:">여행 전 지출 추가</button>
 <h2 style="margin-top:28px">내 여행</h2><p class="sub" style="font-size:14px;margin-bottom:4px">${all.length>1?'현지에서 쓴 돈, 하루 평균. 누르면 그 여행으로 바뀌어요.':'여행이 둘 이상이면 하루 평균을 비교해요.'}</p>
-${all.map(a=>`<button class="trip" data-a="pick" data-v="${esc(a.x.id)}" aria-pressed="${a.x.id===t.id}"><span class="pair"><span class="nm">${esc(a.x.name)} <small>${kd(a.x.start)}${a.x.id===t.id?', 보는 중':''}</small></span><span>${a.y.nth?(a.y.rate?fmt(a.avg)+'원':'환율 없음'):'시작 전'}</span></span><i style="width:${a.avg/top*100}%"></i></button>`).join('')}
+${all.map(a=>`<button class="trip" data-a="pick" data-v="${esc(a.x.id)}" aria-pressed="${a.x.id===t.id}"><span class="pair"><span class="nm">${flag(a.y.n)} ${esc(a.x.name)} <small>${kd(a.x.start)}${a.x.id===t.id?', 보는 중':''}</small></span><span>${a.y.nth?(a.y.rate?fmt(a.avg)+'원':'환율 없음'):'시작 전'}</span></span><i style="width:${a.avg/top*100}%"></i></button>`).join('')}
 <button class="line" style="margin-top:8px" data-a="form" data-v="t:">새 여행 만들기</button>
 <button class="line" style="margin-top:10px" data-a="tell">친구에게 이 앱 소개하기</button>
 ${installWay()?'<h2 style="margin-top:28px">앱 설치</h2><p class="sub" style="font-size:14px">홈 화면에 설치하면 앱처럼 바로 열려요.</p><button class="line" style="margin-top:10px" data-a="install">'+INS[installWay()].go+'</button>':''}
@@ -558,17 +635,18 @@ function gateView(g){
 }
 function draw(){
   const t=trip(),main=$('main'),old=$('sc')?.scrollTop||0,bar=$('bars')?.scrollLeft;
+  if(t){const n=natOf(t);if(P&&n!==N){closePay();toast('다른 폰에서 나라를 바꿨어요. 금액을 다시 적어 주세요.')}N=n}
   if(!t?.group)S.view='me';
   if(!WALLET&&S.tab==='wallet')S.tab='home';
   const g=gate();
-  $('nav').hidden=!t||!!g;$('tripName').textContent=t?t.name:'';$('tripName').hidden=$('head').classList.toggle('sw',!!t?.group);$('view').hidden=!t?.group;
+  $('nav').hidden=!t||!!g;$('tripName').innerHTML=t?flag(N)+' '+esc(t.name):'';$('tripName').hidden=$('head').classList.toggle('sw',!!t?.group);$('view').hidden=!t?.group;
   for(const b of $('view').children)b.setAttribute('aria-pressed',b.dataset.v===S.view);
   if(!t||g){
     const wait=me&&sync==='wait'&&!late;
     shown='';
     $('head').hidden=!!g;
     main.innerHTML=g?gateView(g):wait?'<div class="first"><p class="lead" role="status">기록을 불러오는 중이에요.</p></div>':
-`<div class="first"><h1>이번 여행<br>얼마 썼어?</h1><p class="sub" style="font-size:16px">여행 이름과 시작일을 정하면 그날부터 쓴 돈을 모아 드려요.</p><button class="go" style="font-size:22px;margin-top:10px" data-a="form" data-v="t:">새 여행 만들기</button><button class="link" data-a="restore">예전 기록 가져오기</button></div>`;
+`<div class="first"><h1>이번 여행<br>얼마 썼어?</h1><p class="sub" style="font-size:16px">나라와 시작일을 정하면 그날부터 쓴 돈을 모아 드려요.</p><button class="go" style="font-size:22px;margin-top:10px" data-a="form" data-v="t:">새 여행 만들기</button><button class="link" data-a="restore">예전 기록 가져오기</button></div>`;
   }else{
     $('head').hidden=false;
     const c=calc(t),key=t.id+S.tab+S.view;
@@ -616,7 +694,9 @@ function change(text,next){
 
 /* ---------- 결제창 ---------- */
 let P=null;
-const BILLS=[1e3,5e3,1e4,2e4,5e4,1e5,2e5,5e5],DIG=['1','2','3','지움','4','5','6','만','7','8','9','0'];
+// 소수점을 쓰는 돈은 숫자판의 '만' 자리에 점이 나온다.
+const DIG=()=>['1','2','3','지움','4','5','6',N.dec?'.':'만','7','8','9','0'];
+const billName=v=>N.bills[7]>=1e4&&v>=1e3?(v<1e4?v/1e3+'천':v/1e4+'만'):v<1?String(v):mon(v);
 function openPay(p){
   const g=p?!!p.g:S.view==='group';
   P=p?{...p,g,edit:p,hist:[],digits:false}:{g,dong:0,cat:'',hist:[],digits:false};
@@ -630,18 +710,22 @@ ${p?`<div class="two" style="flex:none;margin-bottom:10px"><input class="in" sty
   drawPad();drawPay();$('pay').hidden=false;$('pay').scrollTop=0;$('toast').hidden=true;
 }
 function drawPad(){
-  $('pad').innerHTML=P.digits?DIG.map(d=>`<button data-a="dig" data-v="${d}"${d==='지움'?' aria-label="한 글자 지우기" style="font-size:19px"':''}>${d}</button>`).join(''):BILLS.map(v=>`<button data-a="bill" data-v="${v}" aria-label="${fmt(v)}동 더하기">${v<1e4?v/1e3+'천':v/1e4+'만'}</button>`).join('');
+  $('pad').innerHTML=P.digits?DIG().map(d=>`<button data-a="dig" data-v="${d}"${d==='지움'?' aria-label="한 글자 지우기" style="font-size:19px"':d==='.'?' aria-label="소수점"':''}>${d}</button>`).join(''):N.bills.map(v=>`<button data-a="bill" data-v="${v}"${billName(v).length>4?' style="font-size:21px"':''} aria-label="${M(v)} 더하기">${billName(v)}</button>`).join('');
   $('ps').textContent=P.digits?'지폐 버튼':'숫자판';
 }
+// 금액 글자 수에 맞춘 크기. 돈 이름이 길면(루피아) 그만큼 줄인다.
+const big=s=>Math.min(s.length>9?46:s.length>7?54:62,Math.floor(290/(s.length/2+N.unit.length)));
+// 숫자판으로 소수점을 누르는 동안에는 '12.'이나 '12.5'처럼 누른 그대로 보여 준다.
+const typed=()=>P.txt?.includes('.')?fmt(P.txt.split('.')[0])+'.'+P.txt.split('.')[1]:mon(P.dong);
 function drawPay(){
-  const r=P.edit&&!trip().rate&&P.edit.rate||rateOf(trip()),s=fmt(P.dong),ready=P.dong>0&&P.cat,d=$('pd');
-  d.textContent=s+'동';d.style.fontSize=(s.length>9?46:s.length>7?54:62)+'px';d.style.color=P.dong?'':'#6b737b';
-  $('pw').textContent=r?fmt(P.dong*r)+'원':'환율을 아직 못 받았어요';$('pw').className=r?'':'no';
+  const r=P.edit&&!trip().rate&&P.edit.rate||rateOf(trip()),s=typed(),ready=P.dong>0&&P.cat,d=$('pd');
+  d.textContent=s+N.unit;d.style.fontSize=big(s)+'px';d.style.color=P.dong?'':'#6b737b';
+  $('pw').textContent=N.id==='KR'?'':r?fmt(P.dong*r)+'원':'환율을 아직 못 받았어요';$('pw').className=r?'':'no';
   $('pu').textContent=P.edit&&!P.hist.length?'금액 지우기':'한 번 취소';
   for(const b of $('pay').querySelectorAll('[data-a=cat]'))b.setAttribute('aria-pressed',b.dataset.v===P.cat);
   const g=$('payGo');g.setAttribute('aria-disabled',!ready);g.textContent=ready?(P.edit?(P.g?'다음':'수정 완료'):'결제'):P.dong?'품목을 골라 주세요':'금액을 눌러 주세요';
 }
-const amount=v=>{if(v>MAX||v===P.dong)return;P.hist.push(P.dong);P.dong=v;drawPay()};
+const amount=(v,txt)=>{v=cut(v);if(v>MAX||(v===P.dong&&txt===P.txt))return;P.hist.push([P.dong,P.txt]);P.dong=v;P.txt=txt;drawPay()};
 // 총무 결제는 저장 전에 빠질 사람을 묻는다.
 function openSplit(){
   const t=trip();
@@ -652,9 +736,9 @@ function openSplit(){
   drawSplit();$('split').hidden=false;$('split').scrollTop=0;
 }
 function drawSplit(){
-  const t=trip(),n=t.people.length-P.out.length,r=P.edit&&!t.rate&&P.edit.rate||rateOf(t),one=n?P.dong/n:0,s=fmt(one),d=$('s2');
-  $('s1').textContent='1인 금액';d.textContent=s+'동';d.style.fontSize=(s.length>9?46:s.length>7?54:62)+'px';
-  $('s3').textContent=r?fmt(one*r)+'원':'';$('s4').textContent='총 '+fmt(P.dong)+'동'+(r?' · '+fmt(P.dong*r)+'원':'');
+  const t=trip(),n=t.people.length-P.out.length,r=P.edit&&!t.rate&&P.edit.rate||rateOf(t),one=n?P.dong/n:0,s=mon(one),d=$('s2');
+  $('s1').textContent='1인 금액';d.textContent=s+N.unit;d.style.fontSize=big(s)+'px';
+  const two=r&&N.id!=='KR';$('s3').textContent=two?fmt(one*r)+'원':'';$('s4').textContent='총 '+M(P.dong)+(two?' · '+fmt(P.dong*r)+'원':'');
   for(const b of $('split').querySelectorAll('[data-a=outside]')){const o=P.out.includes(b.dataset.v);b.setAttribute('aria-pressed',o);b.lastChild.textContent=o?'빠짐':''}
   const g=$('splitGo');g.setAttribute('aria-disabled',!n);g.textContent=!n?'한 명은 남겨 주세요':P.out.length?n+'명으로 저장':'제외 없음 · '+n+'명 저장';
 }
@@ -671,8 +755,8 @@ function savePay(split){
     if(/^\d\d:\d\d/.test($('pTime').value))o.time=$('pTime').value.slice(0,5);
     closePay();change('고쳤어요.'+out(o.day),[o]);
   }else{
-    const o={id:uid('p'),k:'p',trip:t.id,day:today(),time:nowTime(),dong:P.dong,cur:'VND',rate:rateOf(t),cat:P.cat,memo:'',pm:'cash',who:'me',...(ppl&&{g:1,ppl})};
-    closePay();S.tab='home';change((ppl?'공동 ':'')+o.cat+' '+fmt(o.dong)+'동 저장됨.'+out(o.day),[o]);
+    const o={id:uid('p'),k:'p',trip:t.id,day:today(),time:nowTime(),dong:P.dong,cur:N.cur,rate:rateOf(t),cat:P.cat,memo:'',pm:'cash',who:'me',...(ppl&&{g:1,ppl})};
+    closePay();S.tab='home';change((ppl?'공동 ':'')+o.cat+' '+M(o.dong)+' 저장됨.'+out(o.day),[o]);
   }
 }
 const closePay=()=>{P=null;closeSplit();$('pay').hidden=true;$('pay').innerHTML=''};
@@ -680,14 +764,16 @@ const closePay=()=>{P=null;closeSplit();$('pay').hidden=true;$('pay').innerHTML=
 /* ---------- 여행, 환전, 여행 전 지출 넣기 ---------- */
 let F=null;
 const FORMS={
-  t:{name:['새 여행','여행 설정'],html:o=>`<label>여행 이름<input class="in" id="fName" maxlength="40" autocomplete="off" placeholder="베트남 여행" value="${esc(o.name)}"></label>${o.id?
-`<label>환율 직접 정하기, 1,000동에 몇 원 (비우면 자동)<input class="in" id="fRate" inputmode="decimal" autocomplete="off" placeholder="${auto?(auto.r*1000).toFixed(1):''}" value="${o.rate||''}"></label>`:
-`<label>시작일<input class="in" id="fStart" type="date" value="${today()}"></label><div><span class="sub" style="font-size:14px">몇 명이 가나요?</span>${heads(1,1)}</div>`}`,
+  t:{name:['새 여행','여행 설정'],html:o=>{
+    const n=o.id?natOf(o):NAT[F.nat],k=F.kept||{},a=auto[n.cur],stop=o.id&&locked(o);
+    return `<div class="nat">${flag(n)}<span>${n.name}<small>${stop?'결제를 적은 뒤에는 나라를 못 바꿔요':n.id==='EU'?'유로를 쓰는 나라':n.money}</small></span>${stop?'':'<button class="link" style="padding:0 10px" data-a="natPick">바꾸기</button>'}</div><label>여행 이름<input class="in" id="fName" maxlength="40" autocomplete="off" placeholder="${n.name} 여행" value="${esc(k.name??o.name)}"></label>${o.id?
+n.id==='KR'?'':`<label>환율 직접 정하기, ${perText(n)}에 몇 원 (비우면 자동)<input class="in" id="fRate" inputmode="decimal" autocomplete="off" placeholder="${a?(a.r*n.per).toFixed(1):''}" value="${o.rate||''}"></label>`:
+`<label>시작일<input class="in" id="fStart" type="date" value="${k.start||today()}"></label><div><span class="sub" style="font-size:14px">몇 명이 가나요?</span>${heads(F.n,1)}</div>`}`},
     after:o=>o.id?`<div style="margin-top:14px;padding-top:18px;border-top:1px solid var(--line)"><h2>공동 지출</h2><p class="sub" style="font-size:14px;margin-bottom:10px">${o.group?'일행 '+o.people.length+'명: '+esc(o.people.map(x=>nameOf(o,x.id)).join(', ')):'일행 돈을 함께 적고 나중에 사람별로 결산해요.'}</p>${o.group?'<div class="two"><button class="line" data-a="group">인원과 이름</button><button class="line" data-a="ungroup">공동 지출 끄기</button></div>':'<button class="line" data-a="group">공동 지출 만들기</button>'}</div>`:'',
     read(o){
-      o.name=$('fName').value.trim()||'베트남 여행';
-      if(!o.id){o.start=$('fStart').value;o.end='';o.rate=0;if(!isDay(o.start))return '시작일을 정해 주세요.';return}
-      const r=$('fRate').value.trim().replace(',','.');o.rate=r===''?0:+r;if(!(o.rate>=0&&o.rate<1e5))return '환율은 숫자로 적어 주세요.';
+      o.name=$('fName').value.trim()||(o.id?natOf(o):NAT[F.nat]).name+' 여행';
+      if(!o.id){o.nat=F.nat;o.start=$('fStart').value;o.end='';o.rate=0;if(!isDay(o.start))return '시작일을 정해 주세요.';return}
+      if(!$('fRate'))return;const r=$('fRate').value.trim().replace(',','.');o.rate=r===''?0:+r;if(!(o.rate>=0&&o.rate<1e5))return '환율은 숫자로 적어 주세요.';
     },say:o=>o.name},
   g:{name:['','공동 지출'],html:o=>`<div><span class="sub" style="font-size:14px">나까지 모두 몇 명인가요?</span>${heads(F.n,2)}</div><div id="fNames" style="display:flex;flex-direction:column;gap:10px"></div>`,
     read(o){
@@ -697,8 +783,8 @@ const FORMS={
       if(new Set(next.map(x=>x.name)).size<F.n)return '이름이 겹쳐요. 다르게 적어 주세요.';
       o.people=next;o.group=true;S.view='group';S.tab='home';S.open='';
     },say:()=>'공동 지출'},
-  e:{name:['환전 추가','환전 수정'],html:o=>`<label>환전한 날짜<input class="in" id="fDay" type="date" value="${o.day||today()}"></label><label>낸 돈 (원)<input class="in" id="fWon" data-money inputmode="numeric" autocomplete="off" value="${o.won?fmt(o.won):''}"></label><label>받은 돈 (동)<input class="in" id="fDong" data-money inputmode="numeric" autocomplete="off" value="${o.dong?fmt(o.dong):''}"></label>`,
-    read(o){o.day=$('fDay').value;o.won=raw('fWon');o.dong=raw('fDong');if(!isDay(o.day))return '날짜를 정해 주세요.';if(!o.won)return '낸 돈을 적어 주세요.';if(!o.dong)return '받은 돈을 적어 주세요.'},say:o=>'환전 '+fmt(o.dong)+'동'},
+  e:{name:['환전 추가','환전 수정'],html:o=>`<label>환전한 날짜<input class="in" id="fDay" type="date" value="${o.day||today()}"></label><label>낸 돈 (원)<input class="in" id="fWon" data-money inputmode="numeric" autocomplete="off" value="${o.won?fmt(o.won):''}"></label><label>받은 돈 (${N.unit})<input class="in" id="fDong" data-money inputmode="numeric" autocomplete="off" value="${o.dong?fmt(o.dong):''}"></label>`,
+    read(o){o.day=$('fDay').value;o.won=raw('fWon');o.dong=raw('fDong');if(!isDay(o.day))return '날짜를 정해 주세요.';if(!o.won)return '낸 돈을 적어 주세요.';if(!o.dong)return '받은 돈을 적어 주세요.'},say:o=>'환전 '+M(o.dong)},
   b:{name:['여행 전 지출 추가','여행 전 지출 수정'],html:o=>`<label>항목<input class="in" id="fMemo" maxlength="60" autocomplete="off" placeholder="예: 항공권" value="${esc(o.memo)}"></label><label>예약한 날짜<input class="in" id="fDay" type="date" value="${o.day||today()}"></label><label>금액 (원)<input class="in" id="fWon" data-money inputmode="numeric" autocomplete="off" value="${o.won?fmt(o.won):''}"></label>`,
     read(o){o.memo=$('fMemo').value.trim();o.day=$('fDay').value;o.won=raw('fWon');if(!o.memo)return '항목을 적어 주세요.';if(!isDay(o.day))return '날짜를 정해 주세요.';if(!o.won)return '금액을 적어 주세요.'},say:o=>o.memo+' '+fmt(o.won)+'원'}
 };
@@ -722,9 +808,28 @@ async function send(s,title){
   catch{$('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="copyClose" aria-label="닫기">${cross}</button><h2>${title}</h2></div><p class="sub">자동 복사가 안 돼요. 아래 글을 길게 눌러 복사해 주세요.</p><textarea class="in" readonly aria-label="${title} 글">${esc(s)}</textarea>`;$('form').hidden=false}
 }
 const raw=id=>Math.min(1e11,+$(id).value.replace(/\D/g,'')||0);
+// 새 여행은 나라부터 묻는다. 이미 만든 여행은 첫 결제를 적기 전까지만 여기서 나라를 고칠 수 있다.
+function drawNats(more){
+  const cell=id=>{const n=NAT[id];return `<button data-a="nat" data-v="${id}">${flag(n)}<span>${n.name}<small>${id==='EU'?'유로 쓰는 나라':n.money}</small></span></button>`};
+  $('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="formClose" aria-label="닫기">${cross}</button><h2>${F.o.id?'나라 바꾸기':'새 여행'}</h2></div><h1 style="margin-top:12px;font-size:26px">어느 나라로 가세요?</h1><div class="nats">${FIRST.map(cell).join('')}${more?Object.keys(NAT).filter(x=>!FIRST.includes(x)).map(cell).join(''):'<button data-a="natMore" style="justify-content:center">다른 나라 ▾</button>'}</div>`;
+  $('form').hidden=false;$('form').scrollTop=0;$('toast').hidden=true;
+}
+function pickNat(id){
+  if(!F||!NAT[id])return;
+  if(!F.o.id){F.nat=id;return drawForm()}
+  const t=items[F.o.id],was=natOf(t);
+  closeForm();
+  if(id===was.id)return;
+  if(locked(t))return toast('결제를 적은 뒤에는 나라를 못 바꿔요.');
+  change('이제 '+NAT[id].name+' 여행이에요.',[{...t,nat:id,rate:0,name:t.name===was.name+' 여행'?NAT[id].name+' 여행':t.name}]);
+}
 function openForm(v,n){
   const k=v[0],id=v.slice(2),o=id?items[id]:{};if(!o)return;
-  F={k,o,n:k==='g'?+n||Math.max(2,o.people?.length||0,Math.min(10,o.heads||0)):1};const f=FORMS[k];
+  F={k,o,n:k==='g'?+n||Math.max(2,o.people?.length||0,Math.min(10,o.heads||0)):1};
+  if(k==='t'&&!id)drawNats();else drawForm();
+}
+function drawForm(){
+  const {k,o}=F,id=o.id,f=FORMS[k];
   $('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="formClose" aria-label="닫기">${cross}</button><h2>${f.name[id?1:0]}</h2>${id&&k!=='g'?'<button class="del" data-a="formDel">삭제</button>':''}</div><div class="f">${f.html(o)}<p class="note" id="fNote" role="status"></p><button class="go mid" data-a="formSave">${k==='g'?'저장하고 공동 지출 열기':id?'수정 완료':k==='t'?'여행 만들기':'저장'}</button></div>${f.after?f.after(o):''}`;
   if(k==='g')drawNames();
   $('form').hidden=false;$('form').scrollTop=0;$('toast').hidden=true;hintRate();
@@ -732,8 +837,8 @@ function openForm(v,n){
 function hintRate(){
   if(F?.k!=='e')return;const w=raw('fWon'),d=raw('fDong'),n=$('fNote');n.className='note';
   if(!w||!d){n.textContent='';return}
-  const r=w/d*1000,odd=r<30||r>100;
-  n.textContent='1,000동에 '+r.toFixed(1)+'원꼴이에요.'+(odd?' 보통 환율과 많이 달라요. 0의 개수를 다시 보세요.':'');if(odd)n.className='note err';
+  const r=w/d*N.per,near=N.near*N.per,odd=r<near/2||r>near*2;
+  n.textContent=perText(N)+'에 '+r.toFixed(1)+'원꼴이에요.'+(odd?' 보통 환율과 많이 달라요. 0의 개수를 다시 보세요.':'');if(odd)n.className='note err';
 }
 function saveForm(){
   const f=FORMS[F.k],o={...F.o},n=F.n,err=f.read(o),fresh=!o.id;
@@ -879,8 +984,15 @@ const ACT={
   period(v){S.period=v;S.open='';draw()},
   open(v){S.open=S.open===v?'':v;draw()},
   bill(v){amount(P.dong+ +v)},
-  dig(v){amount(v==='지움'?Math.floor(P.dong/10):v==='만'?P.dong*1e4:P.dong*10+ +v)},
-  back(){if(P.hist.length)P.dong=P.hist.pop();else P.dong=0;drawPay()},
+  dig(v){
+    if(!N.dec)return amount(v==='지움'?Math.floor(P.dong/10):v==='만'?P.dong*1e4:P.dong*10+ +v);
+    let s=P.txt??(P.dong?String(P.dong):'');
+    if(v==='지움'){if(!s)return;s=s.slice(0,-1)}
+    else if(v==='.'){if(s.includes('.'))return;s=(s||'0')+'.'}
+    else{if(/\.\d\d$/.test(s))return;s=(s==='0'?'':s)+v}
+    amount(+s||0,s);
+  },
+  back(){if(P.hist.length)[P.dong,P.txt]=P.hist.pop();else{P.dong=0;P.txt=undefined}drawPay()},
   swap(){P.digits=!P.digits;drawPad()},
   cat(v){P.cat=v;drawPay()},
   paySave:()=>savePay(),splitSave:()=>savePay(true),splitClose:closeSplit,
@@ -891,7 +1003,9 @@ const ACT={
   ungroup(){const o={...trip(),group:false};closeForm();change('공동 지출을 껐어요.',[o])},
   copy,tell,copyClose:closeForm,
   payClose:closePay,
-  payDel(){const o={...items[P.edit.id],del:true};closePay();change(o.cat+' '+fmt(o.dong)+'동 지웠어요.',[o])},
+  payDel(){const o={...items[P.edit.id],del:true};closePay();change(o.cat+' '+M(o.dong)+' 지웠어요.',[o])},
+  nat:pickNat,natMore(){drawNats(true)},
+  natPick(){if(!F.o.id)F.kept={name:$('fName').value,start:$('fStart').value};drawNats(!FIRST.includes(F.nat||natOf(F.o).id))},
   form:openForm,formClose(){waiting=false;closeForm()},formSave:saveForm,
   formDel(v){
     // 여행을 지우면 그 안의 결제도 안 보이게 되니 한 번 더 묻는다.
@@ -938,7 +1052,8 @@ setInterval(()=>{if(seenDay!==today()){seenDay=today();softDraw()}},60000);
 
 /* ---------- 시작 ---------- */
 try{me=localStorage.getItem(LAST)||null;S.trip=localStorage.getItem('vnledger:trip')||''}catch{}
-try{const j=JSON.parse(localStorage.getItem('vnledger:rate')||'null');if(j&&isDay(j.day)&&j.r>0)auto=j}catch{}
+// vnledger:rate는 베트남만 되던 때 저장한 동 환율이다.
+try{const v=JSON.parse(localStorage.getItem('vnledger:rate')||'null'),j=JSON.parse(localStorage.getItem('vnledger:rates')||'null')||{};if(v)j.VND??=v;for(const c in j)if(byCur(c)&&isDay(j[c]?.day)&&j[c].r>0)auto[c]={r:+j[c].r,day:j[c].day}}catch{}
 {const j=readLocal(me);if(j){items=j.items;pending=j.pending||{}}}
 draw();connect();fetchRate();
 // 카톡에서 열면 바로 브라우저로 넘겨 본다. 안 넘어가면 화면의 [설치하기]를 누르면 된다.
