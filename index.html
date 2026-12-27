@@ -315,13 +315,14 @@ function clean(d,id){
   if(o.k==='b'){o.won=n(o.won);o.memo=s(o.memo,60)}
   return o;
 }
-function put(list){
+// keep: 백업에서 온 기록은 적은 시각을 그대로 둔다. 지금 시각을 붙이면 온라인에 있는 더 새 기록을 옛것이 덮는다.
+function put(list,keep){
   for(const o of list){
-    const u=Math.max(Date.now(),(items[o.id]?.u||0)+1);
+    const had=items[o.id]?.u||0,u=keep&&o.u>had?o.u:Math.max(Date.now(),had+1);
     items[o.id]={...o,u};pending[o.id]=u;
   }
   if(!stuckAt)stuckAt=Date.now();
-  saveLocal();flush();setTimeout(drawWarn,4200);
+  saveLocal();if(keep){sure=false;pull()}else flush();setTimeout(drawWarn,4200);
 }
 let flushing=false,pulling=false,timer=0,pulledAt=0;
 const later=ms=>{clearTimeout(timer);timer=setTimeout(pull,ms)};
@@ -482,7 +483,9 @@ const setAt=(t,id)=>{AT[t.id]=id;try{localStorage.setItem('vnledger:at',JSON.str
 const viewNat=t=>S.view==='group'?natOf(t):atOf(t);
 const chips=(l,on,act)=>`<div class="chips" role="group" aria-label="적을 나라">${l.map(n=>`<button data-a="${act}" data-v="${n.id}" aria-pressed="${n===on}">${flag(n)}${n.name}</button>`).join('')}</div>`;
 // 직접 정한 환율은 처음 나라에만 쓴다.
-const rateOf=(t,n=N)=>n.id==='KR'?1:t.rate&&n===natOf(t)?t.rate/n.per:auto[n.cur]?.r||0;
+// 결제에는 늘 그날의 자동 환율을 적어 둔다. 그래야 직접 정한 환율을 비웠을 때 자동 환율로 돌아온다.
+const dayRate=n=>n.id==='KR'?1:auto[n.cur]?.r||0;
+const rateOf=(t,n=N)=>n.id!=='KR'&&t.rate&&n===natOf(t)?t.rate/n.per:dayRate(n);
 const perText=n=>fmt(n.per)+n.money;
 function rateText(t){
   if(N.id==='KR')return '';
@@ -672,6 +675,8 @@ function gateView(g){
 function draw(){
   const t=trip(),main=$('main'),old=$('sc')?.scrollTop||0,bar=$('bars')?.scrollLeft;
   // 결제창이 열려 있는 동안 N은 결제창의 나라다. 아래 화면을 그릴 때만 잠깐 바꾼다.
+  if(P&&P.trip!==t?.id){closePay();toast('다른 폰에서 이 여행을 지웠어요.')}
+  if(F&&F.trip!==t?.id&&!(F.k==='t'&&!F.o.id)){closeForm();toast('다른 폰에서 이 여행을 지웠어요.')}
   if(t&&P&&(P.g?P.n!==natOf(t):!natsOf(t).includes(P.n))){closePay();toast('다른 폰에서 나라를 바꿨어요. 금액을 다시 적어 주세요.')}
   if(!t?.group)S.view='me';
   if(t)N=viewNat(t);
@@ -688,7 +693,7 @@ function draw(){
   }else{
     $('head').hidden=false;
     const c=calc(t),key=t.id+S.tab+S.view;
-    if(!S.from){S.from=t.start;S.to=c.last<t.start?t.start:c.last}
+    if(!S.from||S.fromOf!==t.id){S.fromOf=t.id;S.from=t.start;S.to=c.last<t.start?t.start:c.last}
     main.innerHTML={home,stats:c.grp?settle:stats,wallet,trip:tripView}[S.tab](t,c);
     if(shown===key){$('sc').scrollTop=old;if($('bars')&&bar!==undefined)$('bars').scrollLeft=bar}
     else if($('bars'))$('bars').scrollLeft=1e5;
@@ -726,9 +731,9 @@ function toast(text,undo){
   el.innerHTML=`<span>${esc(text)}</span>${undo?'<button data-a="undo">되돌리기</button>':''}`;el.hidden=false;
   clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true;undoList=null},undo?6000:4000);
 }
-function change(text,next){
+function change(text,next,keep){
   const prev=next.map(o=>items[o.id]||{...o,del:true});
-  put(next);draw();toast(text,prev);
+  put(next,keep);draw();toast(text,prev);
 }
 
 /* ---------- 결제창 ---------- */
@@ -739,7 +744,7 @@ const billName=v=>N.bills[7]>=1e4&&v>=1e3?(v<1e4?v/1e3+'천':v/1e4+'만'):v<1?St
 function openPay(p){
   const g=p?!!p.g:S.view==='group';
   const t=trip(),n=p&&byCur(p.cur)||(g||p?natOf(t):atOf(t)),nats=g?[n]:natsOf(t);
-  P=p?{...p,g,edit:p,was:n,n,hist:[],digits:false}:{g,n,dong:0,cat:'',hist:[],digits:false};N=n;
+  P=p?{...p,g,edit:p,was:n,n,hist:[],digits:false}:{trip:t.id,g,n,dong:0,cat:'',hist:[],digits:false};N=n;
   P.out=g&&p?trip().people.map(x=>x.id).filter(id=>!p.ppl.includes(id)):[];
   $('pay').innerHTML=`<div class="top"><button class="x" data-a="payClose" aria-label="닫기">${cross}</button><h2>${nats.length<2?flag(n)+' ':''}${(g?'공동 ':'')+(p?'결제 수정':'지출')}</h2>${p?'<button class="del" data-a="payDel">삭제</button>':''}</div>
 ${nats.length>1?chips(nats,n,'payNat'):''}<div class="amt" role="status"><div id="pd"></div><p id="pw"></p></div>
@@ -767,7 +772,7 @@ function drawPay(){
   for(const b of $('pay').querySelectorAll('[data-a=cat]'))b.setAttribute('aria-pressed',b.dataset.v===P.cat);
   const g=$('payGo');g.setAttribute('aria-disabled',!ready);g.textContent=ready?(P.edit?(P.g?'다음':'수정 완료'):'결제'):P.dong?'품목을 골라 주세요':'금액을 눌러 주세요';
 }
-const amount=(v,txt)=>{v=cut(v);if(v>MAX||(v===P.dong&&txt===P.txt))return;P.hist.push([P.dong,P.txt]);P.dong=v;P.txt=txt;drawPay()};
+const amount=(v,txt)=>{v=cut(v);if(v>MAX){$('pw').textContent='한 번에 '+M(MAX)+'까지 적을 수 있어요';$('pw').className='no';return}if(v===P.dong&&txt===P.txt)return;P.hist.push([P.dong,P.txt]);P.dong=v;P.txt=txt;drawPay()};
 // 총무 결제는 저장 전에 빠질 사람을 묻는다.
 function openSplit(){
   const t=trip();
@@ -792,13 +797,13 @@ function savePay(split){
   if(ppl&&!ppl.length)return;
   const out=d=>d<t.start||(t.end&&d>t.end)?' 여행 날짜 밖이라 합계에서 빠져요.':'';
   if(P.edit){
-    const o={...items[P.edit.id],dong:P.dong,cat:P.cat,memo:$('pMemo').value.trim().slice(0,60),...(ppl&&{ppl})};
+    const o={...items[P.edit.id],del:false,dong:P.dong,cat:P.cat,memo:$('pMemo').value.trim().slice(0,60),...(ppl&&{ppl})};
     if(isDay($('pDay').value))o.day=$('pDay').value;
     if(/^\d\d:\d\d/.test($('pTime').value))o.time=$('pTime').value.slice(0,5);
-    if(P.n!==P.was){o.cur=P.n.cur;o.rate=rateOf(t,P.n)}
+    if(P.n!==P.was){o.cur=P.n.cur;o.rate=dayRate(P.n)}
     closePay();change('고쳤어요.'+out(o.day),[o]);
   }else{
-    const o={id:uid('p'),k:'p',trip:t.id,day:today(),time:nowTime(),dong:P.dong,cur:P.n.cur,rate:rateOf(t,P.n),cat:P.cat,memo:'',pm:'cash',who:'me',...(ppl&&{g:1,ppl})};
+    const o={id:uid('p'),k:'p',trip:t.id,day:today(),time:nowTime(),dong:P.dong,cur:P.n.cur,rate:dayRate(P.n),cat:P.cat,memo:'',pm:'cash',who:'me',...(ppl&&{g:1,ppl})};
     const m=M(o.dong,P.n);closePay();S.tab='home';change((ppl?'공동 ':'')+o.cat+' '+m+' 저장됨.'+out(o.day),[o]);
   }
 }
@@ -816,7 +821,11 @@ n.id==='KR'?'':`<label>환율 직접 정하기, ${perText(n)}에 몇 원 (비우
     read(o){
       o.name=$('fName').value.trim()||(o.id?natOf(o):NAT[F.nat]).name+' 여행';
       if(!o.id){o.nat=F.nat;o.start=$('fStart').value;o.end='';o.rate=0;if(!isDay(o.start))return '시작일을 정해 주세요.';return}
-      if(!$('fRate'))return;const r=$('fRate').value.trim().replace(',','.');o.rate=r===''?0:+r;if(!(o.rate>=0&&o.rate<1e5))return '환율은 숫자로 적어 주세요.';
+      if(!$('fRate'))return;
+      // '1,350'의 쉼표는 천 단위, '51,3'의 쉼표는 소수점으로 읽는다.
+      const v=$('fRate').value.trim(),r=/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(v)?v.replace(/,/g,''):v.replace(',','.'),n=natOf(o),near=n.near*n.per;
+      o.rate=r===''?0:+r;if(!(o.rate>=0&&o.rate<1e5))return '환율은 숫자로 적어 주세요.';
+      if(o.rate&&!(o.rate>near/4&&o.rate<near*4))return '보통 '+perText(n)+'에 '+fmt((auto[n.cur]?.r||n.near)*n.per)+'원쯤이에요. 숫자를 다시 봐 주세요.';
     },say:o=>o.name},
   g:{name:['','공동 지출'],html:o=>`<div><span class="sub" style="font-size:14px">나까지 모두 몇 명인가요?</span>${heads(F.n,2)}</div><div id="fNames" style="display:flex;flex-direction:column;gap:10px"></div>`,
     read(o){
@@ -874,7 +883,7 @@ function pickNat(id){
 }
 function openForm(v,n){
   const k=v[0],id=v.slice(2),o=id?items[id]:{};if(!o)return;
-  F={k,o,n:k==='g'?+n||Math.max(2,o.people?.length||0,Math.min(10,o.heads||0)):1};
+  F={k,o,trip:trip()?.id,n:k==='g'?+n||Math.max(2,o.people?.length||0,Math.min(10,o.heads||0)):1};
   if(k==='t'&&!id)drawNats();else drawForm();
 }
 function drawForm(){
@@ -890,10 +899,13 @@ function hintRate(){
   n.textContent=perText(N)+'에 '+r.toFixed(1)+'원꼴이에요.'+(odd?' 보통 환율과 많이 달라요. 0의 개수를 다시 보세요.':'');if(odd)n.className='note err';
 }
 function saveForm(){
-  const f=FORMS[F.k],o={...F.o},n=F.n,err=f.read(o),fresh=!o.id;
+  const f=FORMS[F.k],o={...(items[F.o.id]||F.o),del:false},n=F.n,err=f.read(o),fresh=!o.id;
   if(err){$('fNote').className='note err';$('fNote').textContent=err;return}
   if(fresh){Object.assign(o,{id:uid(F.k),k:F.k});if(F.k==='t'){o.heads=n;S={...S,view:'me',trip:o.id,tab:'home',period:'all',from:'',to:'',open:'',counted:''};keepTrip()}else o.trip=trip().id}
-  closeForm();change(f.say(o)+(fresh?' 저장됨.':' 고쳤어요.'),[o]);
+  const all=[o],was=items[o.id];
+  // 예전에는 결제에 직접 정한 환율을 적었다. 그 환율을 비우면 그 결제들도 자동 환율로 돌린다.
+  if(o.k==='t'&&was?.rate&&!o.rate){const h=natOf(o);if(dayRate(h))for(const p of list('p',o.id))if((byCur(p.cur)||h)===h&&p.rate===was.rate/h.per)all.push({...p,rate:dayRate(h)})}
+  closeForm();change(f.say(o)+(fresh?' 저장됨.':' 고쳤어요.'),all);
   if(fresh&&o.k==='t'&&n>1)askGroup(n);
 }
 const closeForm=()=>{F=null;$('form').hidden=true;$('form').innerHTML=''};
@@ -902,7 +914,7 @@ const keepTrip=()=>{try{localStorage.setItem('vnledger:trip',S.trip)}catch{}};
 /* ---------- 백업 ---------- */
 const backSay=s=>{const e=$('backMsg');if(e)e.textContent=s};
 function backup(){
-  const all=Object.values(items).filter(o=>!o.del),a=document.createElement('a');
+  const all=Object.values(items).filter(o=>!o.del&&!items[o.trip]?.del),a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'vnledger',v:1,saved:new Date().toISOString(),items:all},null,1)],{type:'application/json'}));
   a.download='여행가계부-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
   backSay('백업 파일을 다운로드 폴더에 저장했어요. 기록 '+all.length+'건이 들어 있어요.');
@@ -923,7 +935,7 @@ async function restore(file){
   const add=list.filter(o=>!items[o.id]||items[o.id].del||o.u>items[o.id].u);
   if(!add.length)return say('이 파일의 기록은 이미 다 있어요.');
   closeForm();
-  change('예전 기록 '+add.length+'건을 가져왔어요.',add);
+  change('예전 기록 '+add.length+'건을 가져왔어요.',add,true);
 }
 
 /* ---------- 설치 안내 ---------- */
@@ -1012,18 +1024,22 @@ addEventListener('resize',drawIns);
 // 폰의 뒤로 가기를 누르면 앱이 꺼지지 않고 위에 열린 창부터 하나씩 닫힌다. 열린 창의 수만큼 방문 기록을 쌓아 둔다.
 const OVER=['form','split','pay'];
 const level=()=>OVER.filter(x=>!$(x).hidden).length+(S.tab!=='home'?1:0);
+// 창을 닫아 방문 기록을 되감는 동안(going)에는 기다린다. 그 사이 새로 연 창을 뒤로 가기로 알고 닫지 않게 한다.
+let going=0;
 function trail(){
+  if(going)return;
   const have=history.state?.n||0,want=level();
   for(let n=have+1;n<=want;n++)history.pushState({n},'');
-  if(want<have)history.go(want-have);
+  if(want<have){going=setTimeout(rewound,500);history.go(want-have)}
 }
+const rewound=()=>{clearTimeout(going);going=0;trail()};
 function closeTop(){
   if(!$('form').hidden)ACT.formClose();
   else if(!$('split').hidden)closeSplit();
   else if(!$('pay').hidden)closePay();
   else{S.tab='home';S.open='';draw()}
 }
-addEventListener('popstate',e=>{for(let n=level()-(e.state?.n||0);n>0;n--)closeTop()});
+addEventListener('popstate',e=>{if(going)return rewound();for(let n=level()-(e.state?.n||0);n>0;n--)closeTop()});
 {const seen=new MutationObserver(trail);for(const x of [...OVER,'nav'])seen.observe($(x),{attributes:true,attributeFilter:['hidden'],childList:x==='nav'})}
 
 /* ---------- 누르기 ---------- */
@@ -1053,7 +1069,7 @@ const ACT={
   copy,tell,copyClose:closeForm,
   payClose:closePay,
   payDel(){const o={...items[P.edit.id],del:true},m=M(o.dong,P.was);closePay();change(o.cat+' '+m+' 지웠어요.',[o])},
-  nat:pickNat,natAdd(){F={k:'add',o:{}};drawNats()},
+  nat:pickNat,natAdd(){F={k:'add',o:{},trip:trip().id};drawNats()},
   natDrop(v){const t=trip();change(NAT[v].name+' 뺐어요.',[{...t,more:(t.more||[]).filter(x=>x!==v)}])},
   at(v){setAt(trip(),v);draw()},
   payNat(v){
@@ -1071,7 +1087,7 @@ const ACT={
       $('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="formClose" aria-label="닫기">${cross}</button><h2>여행 삭제</h2></div><div class="first" style="padding:0"><h1 style="font-size:26px;overflow-wrap:anywhere">'${esc(F.o.name)}' 여행을 지울까요?</h1><p class="sub" style="font-size:16px">적어 둔 기록 ${n}건도 함께 사라져요.</p><button class="go mid" style="margin-top:10px;background:var(--red)" data-a="formDel" data-v="yes">지우기</button><button class="line" style="min-height:60px" data-a="formClose">그만두기</button></div>`;
       return;
     }
-    const o={...F.o,del:true},s=FORMS[F.k].say(o);closeForm();change(s+' 지웠어요.',[o])},
+    const o={...(items[F.o.id]||F.o),del:true},s=FORMS[F.k].say(o);closeForm();change(s+' 지웠어요.',[o])},
   noend(){change('종료일을 비웠어요.',[{...trip(),end:''}])},
   pick(v){S={...S,view:'me',trip:v,from:'',to:'',open:'',counted:''};keepTrip();draw();$('sc').scrollTop=0},
   undo(){const l=undoList;$('toast').hidden=true;if(l){undoList=null;put(l);draw()}},
@@ -1104,8 +1120,9 @@ $('app').addEventListener('focusout',()=>{if(owed)setTimeout(()=>{if(owed&&!$('m
 addEventListener('online',()=>{pull();fetchRate()});
 addEventListener('storage',e=>{if(e.key===KEY(me)&&absorb())softDraw()});
 let seenDay=today();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Date.now()-pulledAt>3e5)pull();else flush();fetchRate();if(seenDay!==today()){seenDay=today();softDraw()}}});
-setInterval(()=>{if(seenDay!==today()){seenDay=today();softDraw()}},60000);
+function newDay(){const d=today();if(seenDay===d)return;if(S.to===seenDay)S.to=d;seenDay=d;softDraw()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Date.now()-pulledAt>3e5)pull();else flush();fetchRate();newDay()}});
+setInterval(()=>{newDay()},60000);
 
 /* ---------- 시작 ---------- */
 try{me=localStorage.getItem(LAST)||null;S.trip=localStorage.getItem('vnledger:trip')||''}catch{}
