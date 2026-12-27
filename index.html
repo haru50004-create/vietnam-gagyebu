@@ -526,6 +526,7 @@ ${c.out?`<p class="sub err">이 날짜 밖의 결제 ${c.out}건은 합계에서
 <h2 style="margin-top:28px">내 여행</h2><p class="sub" style="font-size:14px;margin-bottom:4px">${all.length>1?'현지에서 쓴 돈, 하루 평균. 누르면 그 여행으로 바뀌어요.':'여행이 둘 이상이면 하루 평균을 비교해요.'}</p>
 ${all.map(a=>`<button class="trip" data-a="pick" data-v="${esc(a.x.id)}" aria-pressed="${a.x.id===t.id}"><span class="pair"><span class="nm">${esc(a.x.name)} <small>${kd(a.x.start)}${a.x.id===t.id?', 보는 중':''}</small></span><span>${a.y.nth?(a.y.rate?fmt(a.avg)+'원':'환율 없음'):'시작 전'}</span></span><i style="width:${a.avg/top*100}%"></i></button>`).join('')}
 <button class="line" style="margin-top:8px" data-a="form" data-v="t:">새 여행 만들기</button>
+<button class="line" style="margin-top:10px" data-a="tell">친구에게 이 앱 소개하기</button>
 ${installWay()?'<h2 style="margin-top:28px">앱 설치</h2><p class="sub" style="font-size:14px">홈 화면에 설치하면 앱처럼 바로 열려요.</p><button class="line" style="margin-top:10px" data-a="install">'+INS[installWay()].go+'</button>':''}
 <h2 style="margin-top:28px">온라인 저장</h2><p class="sub" id="keep" style="font-size:14px;overflow-wrap:anywhere">${esc(keepText())}</p>${sync==='off'?'':`<button class="line" style="margin-top:10px" data-a="${user?'logout">로그아웃':'login">구글로 로그인'}</button>`}
 <h2 style="margin-top:28px">백업</h2><p class="sub" style="font-size:14px">가끔 파일로도 남겨 두면 더 안전해요.</p>
@@ -713,11 +714,12 @@ function askGroup(n){
   $('form').innerHTML=`<div class="top" style="margin:0 -12px"><span></span><h2>${n}명 여행</h2></div><div class="first" style="padding:0"><h1 style="font-size:26px">공동 지출도 쓸래요?</h1><p class="sub" style="font-size:16px">함께 쓴 돈을 사람별로 나눠서 나중에 결산해 줘요. 지금 안 써도 여행 설정에서 언제든 만들 수 있어요.</p><button class="go mid" style="margin-top:10px" data-a="group" data-v="${n}">네, 이름 쓰기</button><button class="line" style="min-height:60px" data-a="formClose">아니요, 나만 쓸게요</button></div>`;
   $('form').hidden=false;$('toast').hidden=true;
 }
-async function copy(){
-  const s=settleText(trip());
+const copy=()=>send(settleText(trip()),'결산');
+const tell=()=>send('나 여행 가서 이 앱으로 지출 적어. 너도 써봐!\n버튼만 누르면 원화로 얼마 썼는지 바로 나와.\n'+location.origin+location.pathname,'앱 소개');
+async function send(s,title){
   if(navigator.share){try{await navigator.share({text:s});return}catch(e){if(e?.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(s);toast('복사했어요. 카톡에 붙여 넣으세요.')}
-  catch{$('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="copyClose" aria-label="닫기">${cross}</button><h2>결산</h2></div><p class="sub">자동 복사가 안 돼요. 아래 글을 길게 눌러 복사해 주세요.</p><textarea class="in" readonly aria-label="결산 글">${esc(s)}</textarea>`;$('form').hidden=false}
+  catch{$('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="copyClose" aria-label="닫기">${cross}</button><h2>${title}</h2></div><p class="sub">자동 복사가 안 돼요. 아래 글을 길게 눌러 복사해 주세요.</p><textarea class="in" readonly aria-label="${title} 글">${esc(s)}</textarea>`;$('form').hidden=false}
 }
 const raw=id=>Math.min(1e11,+$(id).value.replace(/\D/g,'')||0);
 function openForm(v,n){
@@ -887,7 +889,7 @@ const ACT={
   heads(v){F.n=+v;for(const b of $('form').querySelectorAll('[data-a=heads]'))b.setAttribute('aria-pressed',b.dataset.v===v);if(F.k==='g')drawNames()},
   group(v){openForm('g:'+trip().id,v)},
   ungroup(){const o={...trip(),group:false};closeForm();change('공동 지출을 껐어요.',[o])},
-  copy,copyClose:closeForm,
+  copy,tell,copyClose:closeForm,
   payClose:closePay,
   payDel(){const o={...items[P.edit.id],del:true};closePay();change(o.cat+' '+fmt(o.dong)+'동 지웠어요.',[o])},
   form:openForm,formClose(){waiting=false;closeForm()},formSave:saveForm,
