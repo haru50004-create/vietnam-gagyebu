@@ -551,11 +551,13 @@ const payRow=(p,c,day)=>`<div class="row"><span class="t">${day?`<small>${sd(p.d
 const headline=(c,cls)=>{const w=W(c.inside,c)||LS(c.inside);return `<div class="big ${cls}${size(w)}">${w}</div>`};
 function home(t,c){
   const td=c.pays.filter(p=>p.day===c.T),mine=c.grp&&shares(t,c).find(x=>x.id==='me');
+  // 오늘 적은 것이 없으면 마지막으로 적은 날의 결제를 보여 준다. 어젯밤에 잘못 적은 것을 바로 고칠 수 있다.
+  const past=td.length?[]:c.pays.filter(p=>p.day<c.T),prev=past.filter(p=>p.day===past[past.length-1].day).reverse();
   return `<div style="padding:8px 24px 0">${!c.grp&&c.multi?chips(c.nats,N,'at').replace('class="chips"','class="chips" style="margin-bottom:10px"'):''}<h1 class="lead">${c.grp?'우리 일행이 함께 쓴 돈':'이번 여행 얼마 썼어?'}</h1>${headline(c,'home')}
 <div class="pair" style="align-items:center"><span class="sub">${c.multi?'나라 '+c.nats.length+'곳 모두':c.two?M(c.dong):''}</span><button class="link" data-a="tab" data-v="trip">${c.nth?kd(t.start)+'부터 · '+c.nth+'일째':kd(t.start)+'에 시작'}</button></div>
 <p class="sub" style="margin:-6px 0 8px;font-size:13px">${esc(rateText(t))}</p>
 <div class="box" style="margin-top:0;font-size:15px">${c.grp?`<div class="pair"><span style="color:var(--mute)">그중 내 몫 (개인 지출에 들어가요)</span><span>${c.rate?fmt(mine.w)+'원':M(mine.dong)}</span></div>`:`${WALLET?`<div class="pair"><span style="color:var(--mute)">지갑에 남은 돈</span><span>${c.ex.length?M(c.exDong-c.spent):'환전 기록 없음'}</span></div>`:''}<div class="pair"><span style="color:var(--mute)">여행 전에 쓴 돈 (따로)</span><span>${fmt(c.preWon)}원</span></div>`}</div></div>
-<div class="scroll" id="sc"><h2 style="font-size:17px;font-weight:700">오늘 ${td.length}번 결제 · ${c.multi&&W(td,c)||LS(td)}</h2>${td.length?td.slice().reverse().map(p=>payRow(p,c)).join(''):`<p class="empty">아래 ${c.grp?'공동 지출':'지출'} 버튼을 누르면 오늘 ${c.grp?'함께 ':''}쓴 돈이 여기에 쌓여요.</p>`}</div>
+<div class="scroll" id="sc"><h2 style="font-size:17px;font-weight:700">오늘 ${td.length}번 결제 · ${c.multi&&W(td,c)||LS(td)}</h2>${td.length?td.slice().reverse().map(p=>payRow(p,c)).join(''):`<p class="empty"${prev.length?' style="padding:10px 0 0"':''}>${t.end&&t.end<c.T?kd(t.end)+'에 끝난 여행이에요. 더 적으려면 여행 화면에서 종료일을 늘려 주세요.':c.nth?`아래 ${c.grp?'공동 지출':'지출'} 버튼을 누르면 오늘 ${c.grp?'함께 ':''}쓴 돈이 여기에 쌓여요.`:'아직 시작 전이에요. 미리 낸 돈은 여행 화면의 여행 전 지출에 적어 주세요.'}</p>`}${prev.length?`<h2 style="margin-top:22px">지난 결제 · ${kd(prev[0].day)}</h2>${prev.map(p=>payRow(p,c)).join('')}`:''}</div>
 <div style="flex:none;padding:10px 24px 14px"><button class="go" data-a="pay">${c.grp?'공동 지출':'지출'}</button></div>`;
 }
 const partBlock=(title,key,parts,set,c)=>{
