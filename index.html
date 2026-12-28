@@ -125,6 +125,14 @@ nav [aria-current=page]{color:var(--blue)}
 .ats .flag{font-size:26px;border-radius:4px}
 .ats small{margin-left:auto;font-size:15px;font-weight:600}
 .ats [aria-pressed=true]{border-color:var(--blue);background:var(--blue);color:#fff}
+.bud{display:block;width:100%;margin:0 0 12px;padding:0;border:0;background:none;text-align:left;--c:var(--blue)}
+.bud.near{--c:#a85a00}.bud.past{--c:var(--red)}
+.bud b{display:block;font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.bud.near b,.bud.past b{color:var(--c)}
+.bud .g{display:flex;align-items:center;gap:10px;margin:3px 0 1px;font-size:13px;font-weight:600}
+.bud .g>span:first-child{flex:1;height:8px;border-radius:4px;background:#e8eaec;overflow:hidden}
+.bud .g i{display:block;height:8px;border-radius:4px;background:var(--c)}
+.bud small{display:block;font-size:13px;color:var(--mute)}
 .x{display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;background:none}
 .del{height:48px;padding:0;border:0;background:none;color:var(--red);font-weight:600}
 .amt{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;min-height:104px;text-align:center}
@@ -227,6 +235,8 @@ textarea.in{height:300px;padding:12px;line-height:1.5}
 .google{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:60px;padding:0 12px;border:1px solid #747775;border-radius:14px;background:#fff;color:#1f1f1f;font-family:Roboto,'IBM Plex Sans KR','Noto Sans KR',sans-serif;font-size:18px;font-weight:500}
 .google svg{flex:none}
 .first h1{font-size:32px;font-weight:700;line-height:1.25;letter-spacing:-.5px}
+/* 작은 폰에서는 예산을 보여 주는 대신 여행 화면에도 있는 환율과 여행 전 지출을 접는다. */
+@media (max-height:640px){.top2:has(.bud) :is(.rate,.box){display:none}}
 @media (max-height:480px){#main{display:block;overflow-y:auto}.scroll{overflow:visible}#ins{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -254,6 +264,7 @@ textarea.in{height:300px;padding:12px;line-height:1.5}
    여러 나라를 다니면 여행의 more에 나라를 추가하고, 결제마다 cur로 어느 돈인지 안다. 공동 지출은 늘 nat의 돈으로 적는다. */
 /* 저장되는 기록은 한 건이 문서 하나다. k: t 여행, p 결제, e 환전, b 여행 전 지출.
    지운 기록은 del:true로 남긴다. u는 마지막으로 고친 시각이고, 더 큰 쪽을 새 기록으로 본다.
+   여행의 budget은 여행 예산(원)이고 없으면 예산을 안 쓰는 여행이다.
    이 이름들을 바꾸면 예전 기록을 못 읽으니 바꾸지 않는다. */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -338,7 +349,7 @@ function saveLocal(){
 function clean(d,id){
   if(!d||typeof d!=='object'||!['t','p','e','b'].includes(d.k))return null;
   const o={...d,id,u:+d.u||0},d2=(v,m=1e12)=>Math.min(m,Math.max(0,cut(v))),s=(v,l)=>String(v??'').slice(0,l);
-  if(o.k==='t'){if(!isDay(o.start))return null;if(!NAT[o.nat])delete o.nat;o.more=[...new Set(Array.isArray(o.more)?o.more:[])].filter(x=>NAT[x]&&x!==(o.nat||'VN'));if(!o.more.length)delete o.more;o.name=s(o.name,40)||(NAT[o.nat]||NAT.VN).name+' 여행';o.end=isDay(o.end)?o.end:'';o.rate=Math.max(0,+o.rate||0);
+  if(o.k==='t'){if(!isDay(o.start))return null;if(!NAT[o.nat])delete o.nat;o.more=[...new Set(Array.isArray(o.more)?o.more:[])].filter(x=>NAT[x]&&x!==(o.nat||'VN'));if(!o.more.length)delete o.more;o.name=s(o.name,40)||(NAT[o.nat]||NAT.VN).name+' 여행';o.end=isDay(o.end)?o.end:'';o.rate=Math.max(0,+o.rate||0);o.budget=Math.round(d2(o.budget,1e11));if(!o.budget)delete o.budget;
     const seen={me:1};
     const ppl=Array.isArray(o.people)?o.people:[];
     o.people=[{id:'me',name:s(ppl.find(x=>x?.id==='me')?.name,12)||'나'},...(Array.isArray(o.people)?o.people:[]).filter(x=>x&&/^[a-z0-9]{2,20}$/.test(x.id)&&!seen[x.id]&&(seen[x.id]=1)).slice(0,9).map(x=>({id:x.id,name:s(x.name,12)||'일행'}))];
@@ -599,13 +610,29 @@ const note=(p,c)=>{
 };
 const payRow=(p,c,day)=>`<div class="row"><span class="t">${day?`<small>${sd(p.day)}</small>`:''}${esc(p.time)}</span><span class="m">${c.multi?flag(p.n)+' ':''}${esc(p.cat)}${note(p,c)}</span><span class="a">${M(p.dong,p.n)}<small>${c.two&&p.n.id!=='KR'?W([p],c):''}</small></span><button class="fix" data-a="edit" data-v="${esc(p.id)}" aria-label="${esc(p.time+' '+p.cat+' '+M(p.dong,p.n)+' 수정')}">수정</button></div>`;
 const headline=(c,cls)=>{const w=W(c.inside,c)||LS(c.inside);return `<div class="big ${cls}${size(w)}">${w}</div>`};
+/* 오늘 쓸 수 있는 돈 = (예산 - 오늘 말고 쓴 돈) ÷ 오늘을 포함한 남은 날 - 오늘 쓴 돈.
+   여행 전 지출은 세지 않고, 공동 지출은 내 몫만 센다. 날짜를 미리 적은 결제는 이미 쓴 돈으로 본다. */
+function budget(t,c){
+  if(!t.budget||c.grp)return '';
+  const B=t.budget,box=(cls,head,pct,say)=>`<button class="bud ${cls}" data-a="form" data-v="m:${esc(t.id)}"><b>${head}</b>${pct===''?'':`<span class="g"><span><i style="width:${Math.min(100,pct).toFixed(1)}%"></i></span><span>${pct>0&&pct<1?'1% 미만':Math.floor(pct)+'%'} 씀</span></span>`}<small>${say}</small></button>`;
+  if(!c.inside.every(p=>p.w||!p.dong))return box('','여행 예산 '+fmt(B)+'원','','환율을 받으면 남은 돈을 알려 줘요.');
+  const spent=sum(c.inside,'w'),td=sum(c.inside.filter(p=>p.day===c.T),'w'),left=Math.round(B-spent),pct=spent/B*100,near=pct>=80?'near':'';
+  if(left<0)return box('past','예산을 '+fmt(-left)+'원 넘었어요',pct,'예산 '+fmt(B)+'원');
+  const rest='남은 예산 '+fmt(left)+'원';
+  if(c.last<c.T&&c.nth)return box(near,'예산에서 '+fmt(left)+'원 남겼어요',pct,'예산 '+fmt(B)+'원');
+  if(!t.end)return box(near,rest,pct,'종료일을 넣으면 오늘 쓸 수 있는 돈도 알려 줘요.');
+  const days=num(t.end)-num(c.nth?c.T:t.start)+1,room=Math.floor((B-spent+td)/days-td+1e-6);
+  if(!c.nth)return box(near,'하루에 '+fmt(room)+'원씩 쓸 수 있어요',pct,rest+' · '+days+'일 여행');
+  if(room<0)return box('near','오늘 쓸 돈보다 '+fmt(-room)+'원 더 썼어요',pct,rest+(days>1?' · 내일부터 하루 '+fmt(Math.floor(left/(days-1)))+'원':''));
+  return box(near,'오늘 '+fmt(room)+'원 더 쓸 수 있어요',pct,rest+' · '+(days>1?'오늘 포함 '+days+'일 남음':'오늘이 마지막 날'));
+}
 function home(t,c){
   const td=c.pays.filter(p=>p.day===c.T),mine=c.grp&&shares(t,c).find(x=>x.id==='me');
   // 오늘 적은 것이 없으면 마지막으로 적은 날의 결제를 보여 준다. 어젯밤에 잘못 적은 것을 바로 고칠 수 있다.
   const past=td.length?[]:c.pays.filter(p=>p.day<c.T),prev=past.filter(p=>p.day===past[past.length-1].day).reverse();
-  return `<div style="padding:8px 24px 0">${!c.grp&&c.multi?`<button class="now" data-a="atPick" aria-label="적는 나라 ${N.name}, 바꾸기">${flag(N)}${N.name}${chev}</button>`:''}<h1 class="lead">${c.grp?'우리 일행이 함께 쓴 돈':'이번 여행 얼마 썼어?'}</h1>${headline(c,'home')}
+  return `<div class="top2" style="padding:8px 24px 0">${!c.grp&&c.multi?`<button class="now" data-a="atPick" aria-label="적는 나라 ${N.name}, 바꾸기">${flag(N)}${N.name}${chev}</button>`:''}<h1 class="lead">${c.grp?'우리 일행이 함께 쓴 돈':'이번 여행 얼마 썼어?'}</h1>${headline(c,'home')}
 <div class="pair" style="align-items:center"><span class="sub">${c.multi?'나라 '+c.nats.length+'곳 모두':c.two?M(c.dong):''}</span><button class="link" data-a="tab" data-v="trip">${c.nth?kd(t.start)+'부터 · '+c.nth+'일째':kd(t.start)+'에 시작'}</button></div>
-<p class="sub" style="margin:-6px 0 8px;font-size:13px">${esc(rateText(t))}</p>
+<p class="sub rate" style="margin:-6px 0 8px;font-size:13px">${esc(rateText(t))}</p>${budget(t,c)}
 <div class="box" style="margin-top:0;font-size:15px">${c.grp?`<div class="pair"><span style="color:var(--mute)">그중 내 몫 (개인 지출에 들어가요)</span><span>${c.rate?fmt(mine.w)+'원':M(mine.dong)}</span></div>`:`${WALLET?`<div class="pair"><span style="color:var(--mute)">지갑에 남은 돈</span><span>${c.ex.length?M(c.exDong-c.spent):'환전 기록 없음'}</span></div>`:''}<div class="pair"><span style="color:var(--mute)">여행 전에 쓴 돈 (따로)</span><span>${fmt(c.preWon)}원</span></div>`}</div></div>
 <div class="scroll" id="sc"><h2 style="font-size:17px;font-weight:700">오늘 ${td.length}번 결제 · ${c.multi&&W(td,c)||LS(td)}</h2>${td.length?td.slice().reverse().map(p=>payRow(p,c)).join(''):`<p class="empty"${prev.length?' style="padding:10px 0 0"':''}>${t.end&&t.end<c.T?kd(t.end)+'에 끝난 여행이에요. 더 적으려면 여행 화면에서 종료일을 늘려 주세요.':c.nth?`아래 ${c.grp?'공동 지출':'지출'} 버튼을 누르면 오늘 ${c.grp?'함께 ':''}쓴 돈이 여기에 쌓여요.`:'아직 시작 전이에요. 미리 낸 돈은 여행 화면의 여행 전 지출에 적어 주세요.'}</p>`}${prev.length?`<h2 style="margin-top:22px">지난 결제 · ${kd(prev[0].day)}</h2>${prev.map(p=>payRow(p,c)).join('')}`:''}</div>
 <div style="flex:none;padding:10px 24px 14px"><button class="go" data-a="pay">${c.grp?'공동 지출':'지출'}</button></div>`;
@@ -688,6 +715,7 @@ function tripView(t,c){
 ${t.end?'<div style="text-align:right"><button class="link" data-a="noend">종료일 비우기</button></div>':''}
 <p style="margin-top:8px;font-size:15px">${c.nth?kd(t.start)+'부터 '+c.nth+'일 동안 '+(W(c.inside,c)||LS(c.inside))+(c.grp?' 함께 썼어요.':' 썼어요.'):kd(t.start)+'에 시작해요.'}</p>
 ${c.out?`<p class="sub err">이 날짜 밖의 결제 ${c.out}건은 합계에서 빠져요.</p>`:''}
+<h2 style="margin-top:28px">여행 예산</h2>${t.budget?money('현지에서 쓸 돈','여행 전 지출은 빼고 세요',fmt(t.budget)+'원',t.id,'m'):'<p class="sub" style="font-size:14px">넣으면 오늘 얼마 더 쓸 수 있는지 홈에서 알려 줘요.</p><button class="line" style="margin-top:10px" data-a="form" data-v="m:'+esc(t.id)+'">여행 예산 넣기</button>'}
 ${c.grp?'':natRows(t,c)}
 <h2 style="margin-top:28px">여행 전 지출</h2><p class="sub" style="font-size:14px">항공권, 숙소처럼 떠나기 전에 낸 돈</p>${c.pre.map(b=>money(esc(b.memo)||'여행 전 지출',kd(b.day),fmt(b.won)+'원',b.id,'b')).join('')}
 <button class="line" style="margin-top:10px" data-a="form" data-v="b:">여행 전 지출 추가</button>
@@ -828,6 +856,14 @@ function drawPay(){
   const g=$('payGo');g.setAttribute('aria-disabled',!ready);g.textContent=ready?(P.edit?(P.g?'다음':'수정 완료'):'결제'):P.dong?'품목을 골라 주세요':'금액을 눌러 주세요';
 }
 const amount=(v,txt)=>{v=cut(v);if(v>MAX){$('pw').textContent='한 번에 '+M(MAX)+'까지 적을 수 있어요';$('pw').className='no';return}if(v===P.dong&&txt===P.txt)return;P.hist.push([P.dong,P.txt]);P.dong=v;P.txt=txt;drawPay()};
+// 방금 적은 것과 여행, 돈, 금액, 품목이 같은 결제. 적은 시각은 id에 들어 있어서 다른 폰에서 적은 것도 찾는다.
+const JUST=2*60000;
+const twin=()=>list('p',P.trip).find(p=>{const ago=Date.now()-parseInt(p.id.slice(2,-6),36);return ago>=0&&ago<JUST&&p.dong===P.dong&&p.cat===P.cat&&(byCur(p.cur)||natOf(trip()))===P.n});
+function askTwin(p){
+  F={k:'twin',o:{},trip:P.trip};
+  $('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="formClose" aria-label="닫기">${cross}</button><h2>두 번 적기 확인</h2></div><div class="first" style="padding:0"><h1 style="font-size:26px">방금 적은 것과 같아요.<br>또 적을까요?</h1><p class="sub" style="font-size:16px">이미 적은 결제: ${esc(p.time)} ${p.g?'공동 ':''}${esc(p.cat)} ${M(p.dong,P.n)}</p><button class="go mid" style="margin-top:10px" data-a="twinYes">네, 또 적기</button><button class="line" style="min-height:60px" data-a="twinNo">아니요, 한 번만 냈어요</button></div>`;
+  $('form').hidden=false;$('form').scrollTop=0;$('toast').hidden=true;
+}
 // 총무 결제는 저장 전에 빠질 사람을 묻는다.
 function openSplit(){
   const t=trip();
@@ -845,11 +881,12 @@ function drawSplit(){
   const g=$('splitGo');g.setAttribute('aria-disabled',!n);g.textContent=!n?'한 명은 남겨 주세요':P.out.length?n+'명으로 저장':'제외 없음 · '+n+'명 저장';
 }
 const closeSplit=()=>{$('split').hidden=true;$('split').innerHTML=''};
-function savePay(split){
+function savePay(split,again){
   if(!(P.dong>0&&P.cat))return;
   if(P.g&&split!==true)return openSplit();
   const t=trip(),ppl=P.g?t.people.map(x=>x.id).filter(id=>!P.out.includes(id)):null;
   if(ppl&&!ppl.length)return;
+  if(!P.edit&&!again){const p=twin();if(p)return askTwin(p)}
   const out=d=>d<t.start||(t.end&&d>t.end)?' 여행 날짜 밖이라 합계에서 빠져요.':'';
   if(P.edit){
     const o={...items[P.edit.id],del:false,dong:P.dong,cat:P.cat,memo:$('pMemo').value.trim().slice(0,60),...(ppl&&{ppl})};
@@ -892,6 +929,15 @@ n.id==='KR'?'':`<label>환율 직접 정하기, ${perText(n)}에 몇 원 (비우
     },say:()=>'공동 지출'},
   e:{name:['환전 추가','환전 수정'],html:o=>`<label>환전한 날짜<input class="in" id="fDay" type="date" value="${o.day||today()}"></label><label>낸 돈 (원)<input class="in" id="fWon" data-money inputmode="numeric" autocomplete="off" value="${o.won?fmt(o.won):''}"></label><label>받은 돈 (${N.unit})<input class="in" id="fDong" data-money inputmode="numeric" autocomplete="off" value="${o.dong?fmt(o.dong):''}"></label>`,
     read(o){o.day=$('fDay').value;o.won=raw('fWon');o.dong=raw('fDong');if(!isDay(o.day))return '날짜를 정해 주세요.';if(!o.won)return '낸 돈을 적어 주세요.';if(!o.dong)return '받은 돈을 적어 주세요.'},say:o=>'환전 '+M(o.dong)},
+  m:{name:['','여행 예산'],html:o=>`<label>현지에서 쓸 돈 (원)<input class="in" style="height:54px;font-size:20px;font-weight:600" id="fWon" data-money inputmode="numeric" autocomplete="off" placeholder="예: 1,000,000" value="${o.budget?fmt(o.budget):''}"></label><p id="fSay" role="status" style="margin:-6px 0;min-height:24px;font-weight:600;color:var(--blue)"></p><p class="sub" style="font-size:14px">항공권처럼 여행 전에 낸 돈은 빼고 적어요.${o.group?' 공동 지출은 내 몫만 세요.':''}${o.budget?' 비우고 저장하면 예산이 없어져요.':''}</p>${o.end?'':`<label>종료일 (넣으면 하루에 쓸 돈을 계산해요)<input class="in" id="fEnd" type="date" min="${o.start}"></label>`}`,
+    read(o){
+      const v=raw('fWon'),end=$('fEnd')?.value;
+      if(!v&&!o.budget)return '금액을 적어 주세요.';
+      if(end&&!isDay(end))return '종료일을 다시 봐 주세요.';
+      if(end&&end<o.start)return '종료일이 시작일보다 빨라요.';
+      if(end&&end!==o.end){o.end=end;S.from=''}
+      if(v)o.budget=v;else delete o.budget;
+    },done:o=>o.budget?'여행 예산을 '+fmt(o.budget)+'원으로 정했어요.':'여행 예산을 없앴어요.'},
   b:{name:['여행 전 지출 추가','여행 전 지출 수정'],html:o=>`<label>항목<input class="in" id="fMemo" maxlength="60" autocomplete="off" placeholder="예: 항공권" value="${esc(o.memo)}"></label><label>예약한 날짜<input class="in" id="fDay" type="date" value="${o.day||today()}"></label><label>금액 (원)<input class="in" id="fWon" data-money inputmode="numeric" autocomplete="off" value="${o.won?fmt(o.won):''}"></label>`,
     read(o){o.memo=$('fMemo').value.trim();o.day=$('fDay').value;o.won=raw('fWon');if(!o.memo)return '항목을 적어 주세요.';if(!isDay(o.day))return '날짜를 정해 주세요.';if(!o.won)return '금액을 적어 주세요.'},say:o=>o.memo+' '+fmt(o.won)+'원'}
 };
@@ -950,11 +996,16 @@ function openForm(v,n){
 }
 function drawForm(){
   const {k,o}=F,id=o.id,f=FORMS[k];
-  $('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="formClose" aria-label="닫기">${cross}</button><h2>${f.name[id?1:0]}</h2>${id&&k!=='g'?'<button class="del" data-a="formDel">삭제</button>':''}</div><div class="f">${f.html(o)}<p class="note" id="fNote" role="status"></p><button class="go mid" data-a="formSave">${k==='g'?'저장하고 공동 지출 열기':id?'수정 완료':k==='t'?'여행 만들기':'저장'}</button></div>${f.after?f.after(o):''}`;
+  $('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="formClose" aria-label="닫기">${cross}</button><h2>${f.name[id?1:0]}</h2>${id&&k!=='g'&&k!=='m'?'<button class="del" data-a="formDel">삭제</button>':''}</div><div class="f">${f.html(o)}<p class="note" id="fNote" role="status"></p><button class="go mid" data-a="formSave">${k==='g'?'저장하고 공동 지출 열기':k==='m'?'저장':id?'수정 완료':k==='t'?'여행 만들기':'저장'}</button></div>${f.after?f.after(o):''}`;
   if(k==='g')drawNames();
   $('form').hidden=false;$('form').scrollTop=0;$('toast').hidden=true;hintRate();
 }
 function hintRate(){
+  if(F?.k==='m'){
+    // 0의 개수를 잘못 넣은 것을 바로 알아보게 '100만원'처럼 읽어 준다.
+    const v=raw('fWon'),e=Math.floor(v/1e8),m=Math.floor(v%1e8/1e4),n=v%1e4;
+    $('fNote').textContent='';$('fSay').textContent=v>=1e4?[e&&fmt(e)+'억',m&&fmt(m)+'만',n&&fmt(n)].filter(Boolean).join(' ')+'원':'';return;
+  }
   if(F?.k!=='e')return;const w=raw('fWon'),d=raw('fDong'),n=$('fNote');n.className='note';
   if(!w||!d){n.textContent='';return}
   const r=w/d*N.per,near=N.near*N.per,odd=r<near/2||r>near*2;
@@ -967,7 +1018,7 @@ function saveForm(){
   const all=[o],was=items[o.id];
   // 예전에는 결제에 직접 정한 환율을 적었다. 그 환율을 비우면 그 결제들도 자동 환율로 돌린다.
   if(o.k==='t'&&was?.rate&&!o.rate){const h=natOf(o);if(dayRate(h))for(const p of list('p',o.id))if((byCur(p.cur)||h)===h&&p.rate===was.rate/h.per)all.push({...p,rate:dayRate(h)})}
-  closeForm();change(f.say(o)+(fresh?' 저장됨.':' 고쳤어요.'),all);
+  closeForm();change(f.done?f.done(o):f.say(o)+(fresh?' 저장됨.':' 고쳤어요.'),all);
   if(fresh&&o.k==='t'&&n>1)askGroup(n);
 }
 const closeForm=()=>{F=null;$('form').hidden=true;$('form').innerHTML=''};
@@ -1027,9 +1078,10 @@ function firstIntro(){
 }
 // 화면의 버튼 이름이나 동작을 바꾸면 여기도 함께 고친다.
 const GUIDE=[
-  ['쓴 돈 적기',['홈에서 <b>[지출]</b>을 눌러요.','지폐 버튼을 누르면 금액이 더해져요. 5만을 두 번 누르면 10만이에요.','딱 떨어지지 않는 금액은 <b>[숫자판]</b>으로 적어요.','품목을 고르고 <b>[결제]</b>를 누르면 저장돼요.']],
+  ['쓴 돈 적기',['홈에서 <b>[지출]</b>을 눌러요.','지폐 버튼을 누르면 금액이 더해져요. 5만을 두 번 누르면 10만이에요.','딱 떨어지지 않는 금액은 <b>[숫자판]</b>으로 적어요.','품목을 고르고 <b>[결제]</b>를 누르면 저장돼요.','2분 안에 같은 금액과 품목을 또 적으면 두 번 적는 것인지 물어봐요.']],
   ['잘못 적었을 때',['결제 옆 <b>[수정]</b>을 누르면 금액, 품목, 날짜, 시간을 고치고 메모도 남길 수 있어요.','지우려면 [수정]을 누르고 오른쪽 위 <b>[삭제]</b>를 눌러요. 바로 뒤에 나오는 <b>[되돌리기]</b>로 되살릴 수 있어요.','어제 쓴 돈을 깜빡했으면 지금 적은 다음 [수정]에서 날짜를 바꿔요.']],
   ['얼마 썼는지 보기',['홈의 큰 숫자가 이번 여행에서 쓴 돈이에요.','<b>[집계]</b>에서 오늘, 여행 전체, 원하는 기간을 골라 볼 수 있어요.','날짜 막대나 품목을 누르면 그 안의 결제가 나와요. 지난 결제도 여기서 고쳐요.']],
+  ['오늘 쓸 수 있는 돈 보기',['[여행] 화면의 <b>[여행 예산 넣기]</b>에 현지에서 쓸 돈을 한 번 적어요. 종료일도 넣어 주세요.','남은 돈을 남은 날로 나눠서 오늘 얼마 더 쓸 수 있는지 홈에 나와요. 많이 쓴 다음 날은 금액이 줄어요.','예산의 80%를 쓰면 주황색, 넘으면 빨간색으로 바뀌어요.','항공권 같은 여행 전 지출은 예산에서 빼지 않아요. 공동 지출은 내 몫만 세요.','홈의 예산을 누르면 금액을 고칠 수 있어요. 비우고 저장하면 예산이 없어져요.']],
   ['여럿이 쓴 돈 나누기',['[여행] 화면의 <b>[설정]</b>에서 <b>[공동 지출 만들기]</b>를 누르고 인원을 골라요. 10명까지 돼요.','위쪽 <b>[개인]</b>과 <b>[공동]</b>으로 화면을 바꿔요. 같이 쓴 돈은 [공동]에서 적어요.','결제할 때 안 낀 사람이 있으면 그 이름을 눌러 빼요.','<b>[결산]</b>에 사람별 금액이 나와요. <b>[카톡에 보낼 결산 복사]</b>로 일행에게 보내세요.','내 몫은 개인 지출에 저절로 들어가요. 두 번 적지 마세요.','일행의 앱과 연결되지는 않아요. 한 사람이 모아서 적어 주세요.']],
   ['여러 나라를 다닐 때',['[여행] 화면에서 <b>[+ 나라 추가]</b>를 눌러요.','홈 위쪽의 나라 버튼을 누르고 지금 있는 나라를 고르면 그 나라 지폐로 바뀌어요.','공동 지출은 처음 고른 나라 돈으로만 적을 수 있어요.']],
   ['항공권처럼 미리 낸 돈',['[여행] 화면의 <b>[여행 전 지출 추가]</b>에 원화로 적어요.','여행에서 쓴 돈과 섞이지 않게 따로 보여 줘요.']],
@@ -1166,6 +1218,7 @@ const ACT={
   back(){if(P.hist.length)[P.dong,P.txt]=P.hist.pop();else{P.dong=0;P.txt=undefined}drawPay()},
   swap(){P.digits=!P.digits;drawPad()},
   cat(v){P.cat=v;drawPay()},
+  twinYes(){closeForm();if(P)savePay(P.g,true)},twinNo(){closeForm();closePay();toast('새로 적지 않았어요.')},
   paySave:()=>savePay(),splitSave:()=>savePay(true),splitClose:closeSplit,
   outside(v){P.out=P.out.includes(v)?P.out.filter(x=>x!==v):[...P.out,v];drawSplit()},
   view(v){S.view=v;S.open='';if(v==='group'&&S.tab==='trip')S.tab='home';draw()},
