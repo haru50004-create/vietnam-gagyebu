@@ -337,7 +337,7 @@ function saveLocal(){
 }
 function clean(d,id){
   if(!d||typeof d!=='object'||!['t','p','e','b'].includes(d.k))return null;
-  const o={...d,id,u:+d.u||0},n=(v,m=1e12)=>Math.min(m,Math.max(0,Math.round(+v||0))),d2=(v,m=1e12)=>Math.min(m,Math.max(0,cut(v))),s=(v,l)=>String(v??'').slice(0,l);
+  const o={...d,id,u:+d.u||0},d2=(v,m=1e12)=>Math.min(m,Math.max(0,cut(v))),s=(v,l)=>String(v??'').slice(0,l);
   if(o.k==='t'){if(!isDay(o.start))return null;if(!NAT[o.nat])delete o.nat;o.more=[...new Set(Array.isArray(o.more)?o.more:[])].filter(x=>NAT[x]&&x!==(o.nat||'VN'));if(!o.more.length)delete o.more;o.name=s(o.name,40)||(NAT[o.nat]||NAT.VN).name+' 여행';o.end=isDay(o.end)?o.end:'';o.rate=Math.max(0,+o.rate||0);
     const seen={me:1};
     const ppl=Array.isArray(o.people)?o.people:[];
@@ -346,8 +346,8 @@ function clean(d,id){
   else{if(!isDay(o.day)||!o.trip)return null;o.trip=s(o.trip,80)}
   if(o.k==='p'){o.dong=d2(o.dong,MAX);if(!byCur(o.cur))delete o.cur;o.time=/^\d\d:\d\d$/.test(o.time)?o.time:'00:00';o.cat=CATS.includes(o.cat)?o.cat:'기타';o.memo=s(o.memo,60);o.rate=Math.max(0,+o.rate||0);
     if(o.g){o.ppl=[...new Set((Array.isArray(o.ppl)?o.ppl:[]).filter(x=>/^[a-z0-9]{2,20}$/.test(x)))];if(!o.ppl.length)return null}}
-  if(o.k==='e'){o.won=n(o.won);o.dong=d2(o.dong)}
-  if(o.k==='b'){o.won=n(o.won);o.memo=s(o.memo,60)}
+  if(o.k==='e'){o.won=d2(o.won);o.dong=d2(o.dong)}
+  if(o.k==='b'){o.won=d2(o.won);o.memo=s(o.memo,60)}
   return o;
 }
 // keep: 백업에서 온 기록은 적은 시각을 그대로 둔다. 지금 시각을 붙이면 온라인에 있는 더 새 기록을 옛것이 덮는다.
@@ -403,7 +403,7 @@ async function pull(){
   pulling=true;const id=me;
   try{
     const docs=await limit(cloud.load(id),20000);
-    if(me===id){take(docs);sure=true;late=full=denied=false;sync='on';pulledAt=Date.now()}
+    if(me===id){take(docs);sure=true;toWon();late=full=denied=false;sync='on';pulledAt=Date.now()}
   }catch(e){if(me===id){sync='none';failed(e)}}
   pulling=false;
   if(me!==id)return pull();
@@ -467,17 +467,32 @@ async function logout(){
 // auto[통화]={r: 그 돈 1이 몇 원인지, day: 환율 날짜}. 마지막으로 받은 것을 폰에 남겨 인터넷이 없을 때 쓴다.
 // 한 번에 모든 나라 것을 받아 두어서, 인터넷 없이 다른 나라 여행을 만들어도 원화가 나온다.
 let auto={};
+// 2026년 12월 28일에 잠깐 합계를 원화가 아닌 돈으로 고를 수 있었다. 그때 만든 여행은 base에 그 통화가 있고,
+// 결제의 rate와 여행 전 지출의 won이 그 돈이다. 지금은 원화만 쓰므로 환율을 받는 대로 원화로 한 번 바꾼다.
+const MORE=[['GBP',1800],['AUD',930],['CAD',1010]].map(([cur,near])=>({cur,near}));
+function toWon(){
+  if(me&&!sure)return; // 온라인의 더 새 기록을 받은 다음에 바꾼다
+  const out=[];
+  for(const t of list('t')){
+    if(!t.base)continue;
+    const k=t.base==='KRW'?1:auto[t.base]?.r;if(!k)continue;
+    const {base,...rest}=t;out.push({...rest,rate:0});
+    for(const p of list('p',t.id))out.push({...p,rate:p.rate*k});
+    for(const o of [...list('b',t.id),...list('e',t.id)])out.push({...o,won:Math.round(o.won*k)});
+  }
+  if(out.length)put(out);
+}
 function takeRates(krw,day){
   if(!isDay(day))return false;
   let got=false,changed=false;
-  for(const n of Object.values(NAT)){
+  for(const n of [...Object.values(NAT),...MORE]){
     const r=1/krw[n.cur.toLowerCase()],had=auto[n.cur];
     if(n.id==='KR'||!(r>n.near/4&&r<n.near*4))continue;
     got=true;
     if(had&&(had.day>day||(had.day===day&&had.r===r)))continue;
     auto[n.cur]={r,day};changed=true;
   }
-  if(changed){try{localStorage.setItem('vnledger:rates',JSON.stringify(auto))}catch{}softDraw();if(P)drawPay();if(P&&!$('split').hidden)drawSplit()}
+  if(changed){try{localStorage.setItem('vnledger:rates',JSON.stringify(auto))}catch{}toWon();softDraw();if(P)drawPay();if(P&&!$('split').hidden)drawSplit()}
   return got;
 }
 // 날마다 새 환율이 나온다. 브라우저가 며칠 전 것을 다시 쓰지 않게 no-cache로 묻고, 안 되면 예비 주소를 쓴다.
@@ -983,6 +998,7 @@ async function restore(file){
   if(!add.length)return say('이 파일의 기록은 이미 다 있어요.');
   closeForm();
   change('예전 기록 '+add.length+'건을 가져왔어요.',add,true);
+  toWon();draw();
 }
 
 /* ---------- 사용설명서 ---------- */
@@ -1217,9 +1233,9 @@ setInterval(()=>{newDay()},60000);
 /* ---------- 시작 ---------- */
 try{me=localStorage.getItem(LAST)||null;S.trip=localStorage.getItem('vnledger:trip')||''}catch{}
 // vnledger:rate는 베트남만 되던 때 저장한 동 환율이다.
-try{const v=JSON.parse(localStorage.getItem('vnledger:rate')||'null'),j=JSON.parse(localStorage.getItem('vnledger:rates')||'null')||{};if(v)j.VND??=v;for(const c in j)if(byCur(c)&&isDay(j[c]?.day)&&j[c].r>0)auto[c]={r:+j[c].r,day:j[c].day}}catch{}
+try{const v=JSON.parse(localStorage.getItem('vnledger:rate')||'null'),j=JSON.parse(localStorage.getItem('vnledger:rates')||'null')||{};if(v)j.VND??=v;for(const c in j)if((byCur(c)||MORE.some(x=>x.cur===c))&&isDay(j[c]?.day)&&j[c].r>0)auto[c]={r:+j[c].r,day:j[c].day}}catch{}
 {const j=readLocal(me);if(j){items=j.items;pending=j.pending||{}}}
-draw();connect();fetchRate();
+toWon();draw();connect();fetchRate();
 // 카톡에서 열면 바로 브라우저로 넘겨 본다. 안 넘어가면 화면의 [설치하기]를 누르면 된다.
 // 화면이 다 뜨기 전에 넘기면 아이콘 같은 나머지를 못 받으니 다 뜬 뒤에 넘긴다.
 if(INAPP==='kakao')addEventListener('load',()=>setTimeout(openOutside,300));
