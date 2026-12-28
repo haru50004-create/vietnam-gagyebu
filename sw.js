@@ -1,7 +1,7 @@
 // 인터넷이 없어도 앱이 열리게 한다. 저장해 둔 화면을 먼저 보여 주고, 뒤에서 새 판을 받아 다음에 쓴다.
 // 같은 주소(github.io)를 쓰는 다른 앱의 저장분은 건드리지 않도록 이름 앞에 vnledger를 붙인다.
 const SHELL = 'vnledger-shell-1', FONTS = 'vnledger-fonts-1';
-const FILES = ['./', 'firebase.js', 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const FILES = ['./', 'lang.js', 'firebase.js', 'firebase-config.js', 'manifest.webmanifest', 'manifest.en.webmanifest', 'manifest.vi.webmanifest', 'icon-192.png', 'icon-512.png'];
 const urls = FILES.map(f => new URL(f, self.registration.scope).href);
 
 self.addEventListener('install', e => {
