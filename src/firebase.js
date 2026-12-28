@@ -12,10 +12,10 @@ export function open(config, onUser) {
     connectAuthEmulator(auth, emulator.auth, {disableWarnings: true});
     connectFirestoreEmulator(db, 'localhost', emulator.firestore);
   }
-  auth.languageCode = 'ko';
   onAuthStateChanged(auth, u => onUser(u && {id: u.uid, email: u.email || ''}));
   const items = uid => collection(db, 'users', uid, 'items');
   return {
+    lang(l) { auth.languageCode = l; },
     login() {
       const google = new GoogleAuthProvider();
       google.setCustomParameters({prompt: 'select_account'});
