@@ -139,6 +139,13 @@ nav [aria-current=page]{color:var(--blue)}
 .amt div{font-weight:700;line-height:1.15;letter-spacing:-1.5px}
 .amt p{margin-top:2px;font-size:26px;font-weight:600;line-height:1.3;color:var(--blue)}
 .amt p.no{font-size:14px;font-weight:400;color:var(--mute)}
+.when{flex:none;align-self:center;display:flex;align-items:center;gap:6px;max-width:100%;height:44px;margin-bottom:8px;padding:0 10px 0 14px;border:1.5px solid var(--edge);border-radius:11px;background:#fff;font-size:15px;font-weight:600}
+.when span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.when svg{flex:none;transform:rotate(90deg)}
+.when[aria-expanded=true] svg{transform:rotate(-90deg)}
+#pMore{flex:none;margin-bottom:10px}
+#pMore .in{margin:0}
+#pMemo{grid-column:1/-1}
 .blue{flex:none;height:244px;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--blue)}
 .pad{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:9px}
 .pad button{padding:0;border:0;border-radius:10px;background:#fff;color:var(--ink);font-size:25px;font-weight:700}
@@ -150,6 +157,12 @@ nav [aria-current=page]{color:var(--blue)}
 #payGo{flex:none;height:76px;margin-top:12px;font-size:30px}
 #payGo[aria-disabled=true]{background:#cdd2d6;color:#4a5259;font-size:20px}
 @media (max-height:740px){.blue{height:208px;gap:8px;padding:10px}.pad{gap:7px}.blue .two button{height:44px}.cats{gap:8px;padding:10px;margin-top:8px}.cats button{height:52px;font-size:21px}#payGo{height:62px;margin-top:8px;font-size:26px}.amt{min-height:88px}}
+/* 날짜 줄이 들어간 만큼 줄여서, 작은 폰에서도 결제 버튼이 처음부터 보이게 한다. 다 펼쳐서 넘치면 버튼은 아래에 붙어 있다. */
+#payGo{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 8px #fff,0 14px 0 8px #fff}
+#pay:has(#pMore:not([hidden])) .amt{zoom:.65;min-height:0;padding-bottom:8px}
+@media (max-height:800px){#pay:has(.chips) .blue{height:208px}#pay:has(.chips) .cats button{height:58px}}
+@media (max-height:740px){#pay:has(.chips) .cats button{height:52px}}
+@media (max-height:700px){#pay:has(#pMore[hidden]) .amt{zoom:.8;min-height:0}#pay .blue{height:196px}#pay .cats button,#pay:has(.chips) .cats button{height:48px}#pay .when{margin-bottom:6px}#payGo{height:56px}}
 #form{padding:6px 24px 24px}
 #form .f{display:flex;flex-direction:column;gap:14px;margin-top:12px}
 #form .note{min-height:22px;font-size:14px;color:var(--mute)}
@@ -827,15 +840,31 @@ const billName=v=>N.bills[7]>=1e4&&v>=1e3?(v<1e4?v/1e3+'천':v/1e4+'만'):v<1?St
 function openPay(p){
   const g=p?!!p.g:S.view==='group';
   const t=trip(),n=p&&byCur(p.cur)||(g||p?natOf(t):atOf(t)),nats=g?[n]:natsOf(t);
-  P=p?{...p,g,edit:p,was:n,n,hist:[],digits:false}:{trip:t.id,g,n,dong:0,cat:'',hist:[],digits:false};N=n;
+  P=p?{...p,g,edit:p,was:n,n,hist:[],digits:false}:{trip:t.id,g,n,dong:0,cat:'',day:'',time:'',memo:'',hist:[],digits:false};N=n;
   P.out=g&&p?trip().people.map(x=>x.id).filter(id=>!p.ppl.includes(id)):[];
   $('pay').innerHTML=`<div class="top"><button class="x" data-a="payClose" aria-label="닫기">${cross}</button><h2>${nats.length<2?flag(n)+' ':''}${(g?'공동 ':'')+(p?'결제 수정':'지출')}</h2>${p?'<button class="del" data-a="payDel">삭제</button>':''}</div>
 ${nats.length>1?chips(nats,n,'payNat'):''}<div class="amt" role="status"><div id="pd"></div><p id="pw"></p></div>
-${p?`<div class="two" style="flex:none;margin-bottom:10px"><input class="in" style="margin:0" type="date" id="pDay" aria-label="결제한 날짜" value="${p.day}"><input class="in" style="margin:0" type="time" id="pTime" aria-label="결제한 시간" value="${esc(p.time)}"><input class="in" style="margin:0;grid-column:1/-1" id="pMemo" maxlength="60" autocomplete="off" aria-label="메모" placeholder="메모 (예: 커피)" value="${esc(p.memo)}"></div>`:''}
+<button class="when" id="pWhen" data-a="when" aria-expanded="false" aria-controls="pMore"><span></span>${chev}</button>
+<div class="two" id="pMore" hidden><input class="in" type="date" id="pDay" aria-label="결제한 날짜"><input class="in" type="time" id="pTime" aria-label="결제한 시간"><input class="in" id="pMemo" maxlength="60" autocomplete="off" aria-label="메모" placeholder="메모 (예: 커피)" value="${esc(P.memo)}"></div>
 <div class="blue"><div class="pad" id="pad"></div><div class="two"><button data-a="back" id="pu"></button><button data-a="swap" id="ps"></button></div></div>
 <div class="cats">${CATS.map(c=>`<button data-a="cat" data-v="${c}">${c}</button>`).join('')}</div>
 <button class="go" id="payGo" data-a="paySave"></button>`;
   drawPad();drawPay();$('pay').hidden=false;$('pay').scrollTop=0;$('toast').hidden=true;
+}
+// 새 결제의 날짜와 시간은 직접 정하기 전까지 비워 두고, 저장하는 순간의 시각을 쓴다.
+const isTime=s=>/^([01]\d|2[0-3]):[0-5]\d/.test(s||'');
+const whenOf=()=>({day:isDay(P.day)?P.day:P.edit?.day||today(),time:isTime(P.time)?P.time.slice(0,5):P.edit?.time||nowTime(),memo:(P.memo||'').trim().slice(0,60)});
+const dayName=d=>d===today()?'오늘':d===iso(num(today())-1)?'어제':kd(d);
+function drawWhen(){
+  const w=whenOf();
+  $('pWhen').firstChild.textContent=dayName(w.day)+' '+w.time+' · '+(w.memo||'메모 넣기');
+  for(const [id,v] of [['pDay',w.day],['pTime',w.time]])if($(id)!==document.activeElement&&$(id).value!==v)$(id).value=v;
+}
+// 날짜나 시간 하나만 고쳐도 둘 다 화면에 보이던 값으로 정해진다. 적는 사이 자정이 지나도 날짜가 바뀌지 않는다.
+function setWhen(i){
+  if(i.id==='pMemo')P.memo=i.value;
+  else{const w=whenOf();P.day=w.day;P.time=w.time;P[i.id==='pDay'?'day':'time']=i.value}
+  drawWhen();
 }
 function drawPad(){
   $('pad').innerHTML=P.digits?DIG().map(d=>`<button data-a="dig" data-v="${d}"${d==='지움'?' aria-label="한 글자 지우기" style="font-size:19px"':d==='.'?' aria-label="소수점"':''}>${d}</button>`).join(''):N.bills.map(v=>`<button data-a="bill" data-v="${v}"${billName(v).length>4?' style="font-size:21px"':''} aria-label="${M(v)} 더하기">${billName(v)}</button>`).join('');
@@ -848,6 +877,7 @@ const typed=()=>P.txt?.includes('.')?fmt(P.txt.split('.')[0])+'.'+P.txt.split('.
 // 고치는 결제는 적을 때의 환율을 그대로 쓴다. 나라를 바꿨거나 환율을 직접 정했으면 다시 계산한다.
 function payRate(){const t=trip();return P.edit&&P.n===P.was&&!(t.rate&&P.n===natOf(t))&&P.edit.rate||rateOf(t,P.n)}
 function drawPay(){
+  drawWhen();
   const r=payRate(),s=typed(),ready=P.dong>0&&P.cat,d=$('pd');
   d.textContent=s+N.unit;d.style.fontSize=big(s)+'px';d.style.color=P.dong?'':'#6b737b';
   $('pw').textContent=N.id==='KR'?'':r?fmt(P.dong*r)+'원':'환율을 아직 못 받았어요';$('pw').className=r?'':'no';
@@ -856,9 +886,9 @@ function drawPay(){
   const g=$('payGo');g.setAttribute('aria-disabled',!ready);g.textContent=ready?(P.edit?(P.g?'다음':'수정 완료'):'결제'):P.dong?'품목을 골라 주세요':'금액을 눌러 주세요';
 }
 const amount=(v,txt)=>{v=cut(v);if(v>MAX){$('pw').textContent='한 번에 '+M(MAX)+'까지 적을 수 있어요';$('pw').className='no';return}if(v===P.dong&&txt===P.txt)return;P.hist.push([P.dong,P.txt]);P.dong=v;P.txt=txt;drawPay()};
-// 방금 적은 것과 여행, 돈, 금액, 품목이 같은 결제. 적은 시각은 id에 들어 있어서 다른 폰에서 적은 것도 찾는다.
+// 방금 적은 것과 여행, 돈, 금액, 품목이 같은 결제. 날짜를 직접 정했으면 날짜도 같아야 한다. 적은 시각은 id에 들어 있어서 다른 폰에서 적은 것도 찾는다.
 const JUST=2*60000;
-const twin=()=>list('p',P.trip).find(p=>{const ago=Date.now()-parseInt(p.id.slice(2,-6),36);return ago>=0&&ago<JUST&&p.dong===P.dong&&p.cat===P.cat&&(byCur(p.cur)||natOf(trip()))===P.n});
+const twin=()=>list('p',P.trip).find(p=>{const ago=Date.now()-parseInt(p.id.slice(2,-6),36);return ago>=0&&ago<JUST&&p.dong===P.dong&&p.cat===P.cat&&(!P.day||p.day===P.day)&&(byCur(p.cur)||natOf(trip()))===P.n});
 function askTwin(p){
   F={k:'twin',o:{},trip:P.trip};
   $('form').innerHTML=`<div class="top" style="margin:0 -12px"><button class="x" data-a="formClose" aria-label="닫기">${cross}</button><h2>두 번 적기 확인</h2></div><div class="first" style="padding:0"><h1 style="font-size:26px">방금 적은 것과 같아요.<br>또 적을까요?</h1><p class="sub" style="font-size:16px">이미 적은 결제: ${esc(p.time)} ${p.g?'공동 ':''}${esc(p.cat)} ${M(p.dong,P.n)}</p><button class="go mid" style="margin-top:10px" data-a="twinYes">네, 또 적기</button><button class="line" style="min-height:60px" data-a="twinNo">아니요, 한 번만 냈어요</button></div>`;
@@ -889,14 +919,12 @@ function savePay(split,again){
   if(!P.edit&&!again){const p=twin();if(p)return askTwin(p)}
   const out=d=>d<t.start||(t.end&&d>t.end)?' 여행 날짜 밖이라 합계에서 빠져요.':'';
   if(P.edit){
-    const o={...items[P.edit.id],del:false,dong:P.dong,cat:P.cat,memo:$('pMemo').value.trim().slice(0,60),...(ppl&&{ppl})};
-    if(isDay($('pDay').value))o.day=$('pDay').value;
-    if(/^\d\d:\d\d/.test($('pTime').value))o.time=$('pTime').value.slice(0,5);
+    const o={...items[P.edit.id],del:false,dong:P.dong,cat:P.cat,...whenOf(),...(ppl&&{ppl})};
     if(P.n!==P.was){o.cur=P.n.cur;o.rate=dayRate(P.n)}
     closePay();change('고쳤어요.'+out(o.day),[o]);
   }else{
-    const o={id:uid('p'),k:'p',trip:t.id,day:today(),time:nowTime(),dong:P.dong,cur:P.n.cur,rate:dayRate(P.n),cat:P.cat,memo:'',pm:'cash',who:'me',...(ppl&&{g:1,ppl})};
-    const m=M(o.dong,P.n);closePay();S.tab='home';change((ppl?'공동 ':'')+o.cat+' '+m+' 저장됨.'+out(o.day),[o]);
+    const o={id:uid('p'),k:'p',trip:t.id,...whenOf(),dong:P.dong,cur:P.n.cur,rate:dayRate(P.n),cat:P.cat,pm:'cash',who:'me',...(ppl&&{g:1,ppl})};
+    const m=M(o.dong,P.n);closePay();S.tab='home';change((o.day===today()?'':dayName(o.day)+' ')+(ppl?'공동 ':'')+o.cat+' '+m+' 저장됨.'+out(o.day),[o]);
   }
 }
 const closePay=()=>{P=null;const t=trip();if(t)N=viewNat(t);closeSplit();$('pay').hidden=true;$('pay').innerHTML=''};
@@ -1078,8 +1106,8 @@ function firstIntro(){
 }
 // 화면의 버튼 이름이나 동작을 바꾸면 여기도 함께 고친다.
 const GUIDE=[
-  ['쓴 돈 적기',['홈에서 <b>[지출]</b>을 눌러요.','지폐 버튼을 누르면 금액이 더해져요. 5만을 두 번 누르면 10만이에요.','딱 떨어지지 않는 금액은 <b>[숫자판]</b>으로 적어요.','품목을 고르고 <b>[결제]</b>를 누르면 저장돼요.','2분 안에 같은 금액과 품목을 또 적으면 두 번 적는 것인지 물어봐요.']],
-  ['잘못 적었을 때',['결제 옆 <b>[수정]</b>을 누르면 금액, 품목, 날짜, 시간을 고치고 메모도 남길 수 있어요.','지우려면 [수정]을 누르고 오른쪽 위 <b>[삭제]</b>를 눌러요. 바로 뒤에 나오는 <b>[되돌리기]</b>로 되살릴 수 있어요.','어제 쓴 돈을 깜빡했으면 지금 적은 다음 [수정]에서 날짜를 바꿔요.']],
+  ['쓴 돈 적기',['홈에서 <b>[지출]</b>을 눌러요.','지폐 버튼을 누르면 금액이 더해져요. 5만을 두 번 누르면 10만이에요.','딱 떨어지지 않는 금액은 <b>[숫자판]</b>으로 적어요.','품목을 고르고 <b>[결제]</b>를 누르면 저장돼요.','날짜와 시간은 저절로 들어가요. 어제 쓴 돈을 적거나 메모를 남기려면 금액 아래 <b>[오늘 … 메모 넣기]</b> 줄을 눌러요.','2분 안에 같은 금액과 품목을 또 적으면 두 번 적는 것인지 물어봐요.']],
+  ['잘못 적었을 때',['결제 옆 <b>[수정]</b>을 누르면 금액과 품목을 고칠 수 있어요. 날짜, 시간, 메모는 금액 아래 줄을 누르면 나와요.','지우려면 [수정]을 누르고 오른쪽 위 <b>[삭제]</b>를 눌러요. 바로 뒤에 나오는 <b>[되돌리기]</b>로 되살릴 수 있어요.']],
   ['얼마 썼는지 보기',['홈의 큰 숫자가 이번 여행에서 쓴 돈이에요.','<b>[집계]</b>에서 오늘, 여행 전체, 원하는 기간을 골라 볼 수 있어요.','날짜 막대나 품목을 누르면 그 안의 결제가 나와요. 지난 결제도 여기서 고쳐요.']],
   ['오늘 쓸 수 있는 돈 보기',['[여행] 화면의 <b>[여행 예산 넣기]</b>에 현지에서 쓸 돈을 한 번 적어요. 종료일도 넣어 주세요.','남은 돈을 남은 날로 나눠서 오늘 얼마 더 쓸 수 있는지 홈에 나와요. 많이 쓴 다음 날은 금액이 줄어요.','예산의 80%를 쓰면 주황색, 넘으면 빨간색으로 바뀌어요.','항공권 같은 여행 전 지출은 예산에서 빼지 않아요. 공동 지출은 내 몫만 세요.','홈의 예산을 누르면 금액을 고칠 수 있어요. 비우고 저장하면 예산이 없어져요.']],
   ['여럿이 쓴 돈 나누기',['[여행] 화면의 <b>[설정]</b>에서 <b>[공동 지출 만들기]</b>를 누르고 인원을 골라요. 10명까지 돼요.','위쪽 <b>[개인]</b>과 <b>[공동]</b>으로 화면을 바꿔요. 같이 쓴 돈은 [공동]에서 적어요.','결제할 때 안 낀 사람이 있으면 그 이름을 눌러 빼요.','<b>[결산]</b>에 사람별 금액이 나와요. <b>[카톡에 보낼 결산 복사]</b>로 일행에게 보내세요.','내 몫은 개인 지출에 저절로 들어가요. 두 번 적지 마세요.','일행의 앱과 연결되지는 않아요. 한 사람이 모아서 적어 주세요.']],
@@ -1215,6 +1243,7 @@ const ACT={
     else{if(/\.\d\d$/.test(s))return;s=(s==='0'?'':s)+v}
     amount(+s||0,s);
   },
+  when(){const m=$('pMore');m.hidden=!m.hidden;$('pWhen').setAttribute('aria-expanded',!m.hidden)},
   back(){if(P.hist.length)[P.dong,P.txt]=P.hist.pop();else{P.dong=0;P.txt=undefined}drawPay()},
   swap(){P.digits=!P.digits;drawPad()},
   cat(v){P.cat=v;drawPay()},
@@ -1262,6 +1291,7 @@ $('app').addEventListener('input',e=>{
     i.value=d?fmt(d):'';const p=Math.max(0,i.value.length-right);i.setSelectionRange(p,p);
   }
   if(i.dataset.c==='counted'){S.counted=i.value;const m=countText(calc(trip()));$('countMsg').textContent=m[0];$('countMsg').style.color=m[1]||'var(--mute)'}
+  if(P&&/^p(Day|Time|Memo)$/.test(i.id))setWhen(i);
   hintRate();
 });
 $('app').addEventListener('change',e=>{
@@ -1275,13 +1305,13 @@ $('app').addEventListener('change',e=>{
   if(k==='start'){if(t.end&&i.value>t.end){draw();return toast('시작일이 종료일보다 늦어요.')}S.from='';change('시작일을 바꿨어요.',[{...t,start:i.value}])}
   if(k==='end'){if(i.value<t.start){draw();return toast('종료일이 시작일보다 빨라요.')}S.from='';change('종료일을 바꿨어요.',[{...t,end:i.value}])}
 });
-$('app').addEventListener('focusout',()=>{if(owed)setTimeout(()=>{if(owed&&!$('main').contains(document.activeElement)){owed=false;draw()}},150)});
+$('app').addEventListener('focusout',e=>{if(P&&/^p(Day|Time)$/.test(e.target.id))setTimeout(()=>{if(P)drawWhen()});if(owed)setTimeout(()=>{if(owed&&!$('main').contains(document.activeElement)){owed=false;draw()}},150)});
 addEventListener('online',()=>{pull();fetchRate()});
 addEventListener('storage',e=>{if(e.key===KEY(me)&&absorb())softDraw()});
 let seenDay=today();
 function newDay(){const d=today();if(seenDay===d)return;if(S.to===seenDay)S.to=d;seenDay=d;softDraw()}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Date.now()-pulledAt>3e5)pull();else flush();fetchRate();newDay()}});
-setInterval(()=>{newDay()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Date.now()-pulledAt>3e5)pull();else flush();fetchRate();newDay();if(P)drawWhen()}});
+setInterval(()=>{newDay();if(P)drawWhen()},60000);
 
 /* ---------- 시작 ---------- */
 try{me=localStorage.getItem(LAST)||null;S.trip=localStorage.getItem('vnledger:trip')||''}catch{}
